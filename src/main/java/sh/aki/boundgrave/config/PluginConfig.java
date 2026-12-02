@@ -3,13 +3,22 @@ package sh.aki.boundgrave.config;
 import org.bukkit.configuration.ConfigurationSection;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /** The parsed and validated config. Problems become warnings instead of failing the load. */
 public record PluginConfig(String language, long expireSeconds, ExpireAction onExpire, long publicAfterSeconds,
                            int maxPerPlayer, XpMode xp, int searchRadius, boolean deathMessage, boolean hologram,
-                           List<String> hologramLines, List<String> warnings) {
+                           List<String> hologramLines, boolean keepLeftovers, Set<String> disabledWorlds,
+                           Compass compass, Teleport teleport, List<String> warnings) {
+
+    public record Compass(boolean enabled, boolean onRespawn) {
+    }
+
+    public record Teleport(boolean enabled, int costLevels) {
+    }
 
     public enum ExpireAction { DROP, DELETE }
 
@@ -35,9 +44,18 @@ public record PluginConfig(String language, long expireSeconds, ExpireAction onE
         if (lines.isEmpty()) {
             lines = List.of("<gold>{player}", "<gray>{items} items · {xp} XP", "<yellow>{time}");
         }
+        int cost = c.getInt("teleport.cost-levels", 5);
+        if (cost < 0) {
+            warnings.add("teleport.cost-levels must be 0 or more, got " + cost);
+            cost = 0;
+        }
+        Set<String> disabled = new HashSet<>();
+        c.getStringList("grave.disabled-worlds").forEach(w -> disabled.add(w.toLowerCase(Locale.ROOT)));
         return new PluginConfig(c.getString("language", "auto"), expire, onExpire, publicAfter, max, xp, radius,
                 c.getBoolean("grave.death-message", true), c.getBoolean("grave.hologram.enabled", true),
-                List.copyOf(lines), List.copyOf(warnings));
+                List.copyOf(lines), c.getBoolean("grave.keep-leftovers", true), Set.copyOf(disabled),
+                new Compass(c.getBoolean("compass.enabled", true), c.getBoolean("compass.on-respawn", true)),
+                new Teleport(c.getBoolean("teleport.enabled", false), cost), List.copyOf(warnings));
     }
 
     private static long duration(ConfigurationSection c, String path, String fallback, List<String> warnings) {

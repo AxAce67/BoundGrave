@@ -29,6 +29,8 @@ const cmd = (c) => server.stdin.write(c + '\n');
 const plain = () => log.replace(/\x1b\[[0-9;]*m/g, '');
 async function ask(c, re, wait = 1000) { log = ''; cmd(c); await sleep(wait); return re.exec(plain()); }
 const passed = async (c) => !!(await ask(c, /Test passed/));
+// Item entities of one kind only: chickens lay eggs, so "any item" is not reliable.
+const dropped = (item) => `execute if entity @e[type=item,nbt={Item:{id:"minecraft:${item}"}}]`;
 
 async function join(name) {
   const bot = mineflayer.createBot({ host: '127.0.0.1', port: PORT, username: name, version, auth: 'offline' });
@@ -37,8 +39,11 @@ async function join(name) {
   await sleep(1500);
   return bot;
 }
+// The newest grave of a player (the list is oldest first), or null.
 async function graveOf(name) {
-  const m = await ask(`graves list ${name}`, /(\S+) (-?\d+) (-?\d+) (-?\d+) (\d+) item/);
+  log = ''; cmd(`graves list ${name}`); await sleep(1000);
+  const all = [...plain().matchAll(/(\S+) (-?\d+) (-?\d+) (-?\d+) (\d+) item/g)];
+  const m = all[all.length - 1];
   return m ? { x: +m[2], y: +m[3], z: +m[4], items: +m[5] } : null;
 }
 async function itemsHeld(name, item) {
@@ -81,8 +86,10 @@ function setConfig(pairs) {
     check('a grave is made on death', !!g && g.items === 6, g ? `(${g.items} items at ${g.x} ${g.y} ${g.z})` : '');
     if (!g) throw new Error('no grave');
     check('the grave is a head block', await passed(`execute if block ${g.x} ${g.y} ${g.z} minecraft:player_head`));
-    check('nothing dropped on the ground', !(await passed('execute if entity @e[type=item]')));
+    const stray = await ask(dropped('diamond'), /Count: (\d+)/);
+    check('nothing dropped on the ground', !stray, stray ? `(${stray[1]} item entities)` : '');
     check('a hologram shows above it', await passed('execute if entity @e[type=text_display]'));
+    check('a grave compass is given after respawning', (await itemsHeld('Tester', 'compass')) === 1);
 
     // 2. another player cannot open or break it
     let block = await goTo(other, 'Other', g);
@@ -100,6 +107,7 @@ function setConfig(pairs) {
     const chest = bot.inventory.slots[6];
     check('armour is put on', !!chest && chest.name === 'iron_chestplate');
     check('the grave block is gone', !(await passed(`execute if block ${g.x} ${g.y} ${g.z} minecraft:player_head`)));
+    check('the compass disappears with the grave', (await itemsHeld('Tester', 'compass')) === 0);
 
     // 4. explosions do not destroy it; breaking it as the owner drops everything
     g = await dieAway(bot, 'Tester');
@@ -112,7 +120,7 @@ function setConfig(pairs) {
     await sleep(1000);
     cmd(`gamemode survival Tester`);
     // the owner stands next to it and may pick the drops up right away
-    const onGround = await passed('execute if entity @e[type=item]');
+    const onGround = await passed(dropped('diamond'));
     const pickedUp = await itemsHeld('Tester', 'diamond');
     check('breaking it drops the items', (onGround || pickedUp === 5) && (await graveOf('Tester')) === null,
       onGround ? '(on the ground)' : `(${pickedUp} diamonds picked up)`);
@@ -143,7 +151,7 @@ function setConfig(pairs) {
     cmd('clear Tester'); cmd('kill @e[type=item]'); cmd('give Tester emerald 3'); await sleep(500);
     g = await dieAway(bot, 'Tester');
     await sleep(14000);
-    check('expired graves drop their items', (await graveOf('Tester')) === null && await passed('execute if entity @e[type=item]'));
+    check('expired graves drop their items', (await graveOf('Tester')) === null && await passed(dropped('emerald')));
     setConfig({ 'public-after': '15m', 'expire-after': '30m' });
     cmd('graves reload'); await sleep(500);
 
@@ -163,6 +171,46 @@ function setConfig(pairs) {
       g = await dieAway(bot, 'Tester');
       check('backpack contents go into the grave', !!g && g.items >= 9, g ? `(${g.items} items)` : '');
     }
+
+    // 9. leftovers stay in the grave when the inventory is full
+    cmd('clear Tester'); cmd('kill @e[type=item]'); cmd('give Tester redstone 10'); await sleep(500);
+    g = await dieAway(bot, 'Tester');
+    cmd('give Tester stone 2304'); await sleep(800);
+    block = await goTo(bot, 'Tester', g);
+    await bot.activateBlock(block).catch(() => {}); await sleep(1200);
+    let left = await graveOf('Tester');
+    check('leftovers stay in the grave', !!left && left.items === 10, left ? `(${left.items} left)` : '(grave gone)');
+    cmd('clear Tester minecraft:stone'); await sleep(500);
+    block = await goTo(bot, 'Tester', g);
+    await bot.activateBlock(block).catch(() => {}); await sleep(1200);
+    left = await graveOf('Tester');
+    const red = await itemsHeld('Tester', 'redstone');
+    check('they can be collected later', (left === null || left.x !== g.x || left.z !== g.z) && red === 10,
+      `(redstone ${red}, newest grave ${left ? left.x + ' ' + left.z : 'none'})`);
+
+    // 10. /graves tp: admins may, players may not while it is disabled
+    cmd('clear Tester'); cmd('give Tester redstone 1'); await sleep(300);
+    g = await dieAway(bot, 'Tester');
+    cmd(`tp Tester ${g.x + 40} ${g.y + 5} ${g.z}`); await sleep(1000);
+    bot.chat('/graves tp'); await sleep(1500);
+    let p = bot.entity.position;
+    check('admins can teleport to a grave', Math.abs(p.x - (g.x + 0.5)) < 2 && Math.abs(p.z - (g.z + 0.5)) < 2,
+      `(at ${Math.floor(p.x)} ${Math.floor(p.z)})`);
+    cmd(`tp Other ${g.x + 40} ${g.y + 5} ${g.z}`); await sleep(1000);
+    other2.chat('/graves tp Tester'); await sleep(1500);
+    p = other2.entity.position;
+    check('players cannot teleport while it is disabled', Math.abs(p.x - (g.x + 40.5)) < 2);
+
+    // 11. no graves in disabled worlds
+    const cf = path.join(dir, 'plugins/BoundGrave/config.yml');
+    fs.writeFileSync(cf, fs.readFileSync(cf, 'utf8').replace('disabled-worlds: []', 'disabled-worlds: [world]'));
+    cmd('graves reload'); await sleep(500);
+    cmd('clear Tester'); cmd('kill @e[type=item]'); cmd('give Tester coal 4'); await sleep(500);
+    const before = (await ask('graves list Tester', /Graves \((\d+)\)/)) || [0, 0];
+    await dieAway(bot, 'Tester');
+    const afterCount = (await ask('graves list Tester', /Graves \((\d+)\)/)) || [0, 0];
+    check('no grave in a disabled world', +afterCount[1] === +before[1] && await passed(dropped('coal')),
+      `(graves ${before[1]} -> ${afterCount[1]})`);
 
     other2.quit(); bot.quit(); await sleep(1000);
     const errors = (log.match(/Exception|SEVERE|\[ERROR\]/g) || []).length;

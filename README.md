@@ -14,13 +14,18 @@ Graves for Minecraft servers (Paper / Purpur): a player's items and experience w
 When a player dies, their head is placed where they died with a hologram above it, and the items and
 experience go into it instead of scattering on the ground.
 
-- **Right click** the grave to get everything back. Armour goes straight onto empty armour slots.
+- **Right click** the grave to get everything back. Armour goes straight onto empty armour slots, and what
+  does not fit into the inventory stays in the grave.
 - **Break** it to drop everything on the spot.
 - Only the owner can open it at first; after `public-after` anyone can.
 - Safe from explosions, pistons, flowing water and lava, and mobs.
 - Placed on a free spot: out of lava and water, beside a wall, or on solid ground after falling into the void.
 - Expires after `expire-after`: the items drop where the grave was, or are deleted.
+- A **grave compass** after respawning points to the grave; right click it for coordinates, distance and time
+  left. It disappears when the grave is gone.
+- Optional `/graves tp` to your grave for a few experience levels (off by default; admins can always).
 - Kept across restarts. `/graves` lists your graves with coordinates and time left.
+- Graves can be turned off in chosen worlds.
 - With [BoundPack](https://github.com/AxAce67/BoundPack) and `on-death: drop`, the backpack contents go into the
   grave too.
 - English and Japanese, per player
@@ -35,6 +40,9 @@ experience go into it instead of scattering on the ground.
 | Command | Permission | |
 |---|---|---|
 | `/graves` | `boundgrave.use` | Your graves, coordinates and time left |
+| `/graves compass [number]` | `boundgrave.use` | A compass to one of your graves (default: the newest) |
+| `/graves tp [number]` | `boundgrave.use` | Teleport to your grave, when `teleport.enabled` (costs levels) |
+| `/graves tp <player> [number]` | `boundgrave.admin` | Teleport to another player's grave |
 | `/graves list <player>` | `boundgrave.admin` | Another player's graves |
 | `/graves reload` | `boundgrave.admin` | Reload config and messages |
 
@@ -53,12 +61,22 @@ grave:
   xp: dropped             # dropped (what Minecraft would drop), all, or none
   search-radius: 5
   death-message: true
+  keep-leftovers: true    # false: what does not fit is dropped at the feet
+  disabled-worlds: []
   hologram:
     enabled: true
     lines:                # {player} {items} {xp} {time}
       - "<gold>{player}"
       - "<gray>{items} items · {xp} XP"
       - "<yellow>{time}"
+
+compass:
+  enabled: true
+  on-respawn: true
+
+teleport:
+  enabled: false
+  cost-levels: 5
 ```
 
 With `keepInventory` nothing is put into a grave. To change messages, create

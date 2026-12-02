@@ -43,6 +43,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -60,7 +61,7 @@ public final class Graves implements Listener {
     }
 
     public static final class Grave {
-        final GraveRecord record;
+        GraveRecord record;
         final List<ItemStack> items;
         TextDisplay display;
 
@@ -115,6 +116,16 @@ public final class Graves implements Listener {
         }
     }
 
+    public Optional<Grave> byId(UUID id) {
+        return byPos.values().stream().filter(g -> g.record.id().equals(id)).findFirst();
+    }
+
+    /** Where to stand next to a grave, or null when its world is gone. */
+    public Location location(Grave g) {
+        World w = Bukkit.getWorld(g.record.world());
+        return w == null ? null : new Location(w, g.record.x() + 0.5, g.record.y(), g.record.z() + 0.5);
+    }
+
     public List<Grave> of(UUID owner) {
         return byPos.values().stream().filter(g -> g.record.owner().equals(owner))
                 .sorted(Comparator.comparingLong(g -> g.record.createdAt())).toList();
@@ -149,7 +160,8 @@ public final class Graves implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onDeath(PlayerDeathEvent event) {
         Player player = event.getPlayer();
-        if (event.getKeepInventory() || !player.hasPermission("boundgrave.use")) {
+        if (event.getKeepInventory() || !player.hasPermission("boundgrave.use")
+                || config().disabledWorlds().contains(player.getWorld().getName().toLowerCase(Locale.ROOT))) {
             return;
         }
         List<ItemStack> items = event.getDrops().stream().filter(i -> i != null && !i.getType().isAir()).toList();
@@ -262,30 +274,58 @@ public final class Graves implements Listener {
         }
     }
 
-    /** Everything goes into the player's inventory; armour is put on when the slot is free. */
+    /**
+     * Everything goes into the player's inventory; armour is put on when the slot is free. What does not fit
+     * stays in the grave (or is dropped at the player's feet with keep-leftovers off).
+     */
     private void collect(Player player, Grave g) {
         PlayerInventory inv = player.getInventory();
-        List<ItemStack> overflow = new ArrayList<>();
+        List<ItemStack> leftovers = new ArrayList<>();
         for (ItemStack item : g.items) {
             EquipmentSlot slot = item.getType().getEquipmentSlot();
             if (slot != EquipmentSlot.HAND && slot != EquipmentSlot.OFF_HAND && isEmpty(inv.getItem(slot))) {
                 inv.setItem(slot, item);
                 continue;
             }
-            overflow.addAll(inv.addItem(item).values());
+            leftovers.addAll(inv.addItem(item.clone()).values());
         }
-        for (ItemStack rest : overflow) {
-            player.getWorld().dropItemNaturally(player.getLocation(), rest);
+        if (!config().keepLeftovers()) {
+            leftovers.forEach(rest -> player.getWorld().dropItemNaturally(player.getLocation(), rest));
+            leftovers.clear();
         }
         if (g.record.xp() > 0) {
             player.giveExp(g.record.xp());
         }
-        int count = g.itemCount();
-        // Save the player before forgetting the grave, so a crash in between cannot lose the items.
+        int taken = g.itemCount() - leftovers.stream().mapToInt(ItemStack::getAmount).sum();
+        int xp = g.record.xp();
+        // Save the player before changing the grave, so a crash in between cannot lose the items.
         player.saveData();
-        remove(g);
-        plugin.messages().send(player, "grave.collected", count, g.record.xp());
+        if (leftovers.isEmpty()) {
+            remove(g);
+            plugin.messages().send(player, "grave.collected", taken, xp);
+        } else {
+            keepOnly(g, leftovers);
+            plugin.messages().send(player, "grave.partly-collected", taken, xp,
+                    leftovers.stream().mapToInt(ItemStack::getAmount).sum());
+        }
         player.playSound(Sound.sound(Key.key("entity.item.pickup"), Sound.Source.PLAYER, 1f, 0.8f));
+    }
+
+    private void keepOnly(Grave g, List<ItemStack> items) {
+        GraveRecord r = g.record;
+        GraveRecord updated = new GraveRecord(r.id(), r.owner(), r.ownerName(), r.world(), r.x(), r.y(), r.z(),
+                r.createdAt(), 0, items.stream().map(ItemStack::serializeAsBytes).toList());
+        try {
+            store.save(updated);
+        } catch (IOException e) {
+            plugin.getLogger().severe("Could not update grave file " + r.id() + ": " + e);
+        }
+        g.record = updated;
+        g.items.clear();
+        g.items.addAll(items);
+        if (g.display != null && g.display.isValid()) {
+            g.display.text(displayText(g));
+        }
     }
 
     private static boolean isEmpty(ItemStack i) {
@@ -319,6 +359,7 @@ public final class Graves implements Listener {
 
     private void remove(Grave g) {
         byPos.remove(g.pos());
+        plugin.compasses().forget(g.record.id());
         try {
             store.delete(g.record.id());
         } catch (IOException e) {

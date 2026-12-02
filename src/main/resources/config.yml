@@ -22,6 +22,10 @@ grave:
   search-radius: 5
   # Tell the player where the grave is.
   death-message: true
+  # Items that do not fit into the inventory when collecting stay in the grave (false: dropped at the feet).
+  keep-leftovers: true
+  # Worlds without graves, where items drop as usual.
+  disabled-worlds: []
   hologram:
     enabled: true
     # Placeholders: {player} {items} {xp} {time}
@@ -29,3 +33,15 @@ grave:
       - "<gold>{player}"
       - "<gray>{items} items · {xp} XP"
       - "<yellow>{time}"
+
+# A compass that points to the grave. It disappears when the grave is collected or expires.
+compass:
+  enabled: true
+  # Give it right after respawning.
+  on-respawn: true
+
+# /graves tp: teleport to your own grave. Admins can always teleport to any grave.
+teleport:
+  enabled: false
+  # Experience levels it costs.
+  cost-levels: 5

@@ -4,6 +4,7 @@ import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
 import sh.aki.boundgrave.command.GravesCommand;
 import sh.aki.boundgrave.config.PluginConfig;
+import sh.aki.boundgrave.grave.Compasses;
 import sh.aki.boundgrave.grave.GraveStore;
 import sh.aki.boundgrave.grave.Graves;
 import sh.aki.boundgrave.i18n.Messages;
@@ -16,6 +17,7 @@ public final class BoundGravePlugin extends JavaPlugin {
     private volatile PluginConfig settings;
     private volatile Messages messages;
     private Graves graves;
+    private Compasses compasses;
 
     @Override
     public void onEnable() {
@@ -31,7 +33,9 @@ public final class BoundGravePlugin extends JavaPlugin {
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
+        compasses = new Compasses(this);
         getServer().getPluginManager().registerEvents(graves, this);
+        getServer().getPluginManager().registerEvents(compasses, this);
         GravesCommand command = new GravesCommand(this);
         PluginCommand cmd = Objects.requireNonNull(getCommand("graves"));
         cmd.setExecutor(command);
@@ -79,5 +83,9 @@ public final class BoundGravePlugin extends JavaPlugin {
 
     public Graves graves() {
         return graves;
+    }
+
+    public Compasses compasses() {
+        return compasses;
     }
 }

@@ -10,7 +10,10 @@ All notable changes to this project are documented here. Versions follow
 First version.
 
 - Grave on death: the player's head with a hologram, holding the items and experience
-- Right click to collect (armour is put on), break to drop
+- Right click to collect (armour is put on, leftovers stay in the grave), break to drop
+- Grave compass after respawning, `/graves compass`
+- `/graves tp` to your grave for experience levels (off by default), and for admins to any grave
+- Disabled worlds
 - Owner-only at first, public after a configurable time; expiry with drop or delete
 - Protection from explosions, pistons, liquids and mobs; safe placement
 - Graves kept across restarts; `/graves`, `/graves list`, `/graves reload`

@@ -15,12 +15,17 @@
 地面に散らばる代わりにお墓に入ります。
 
 - お墓を**右クリック**すると、全部が戻ってきます。防具は、空いていればそのまま装備されます。
+  インベントリに入りきらない分は、お墓に残ります。
 - お墓を**壊す**と、中身がその場に落ちます。
 - 最初は持ち主だけが開けます。`public-after` の時間がたつと、誰でも開けるようになります。
 - 爆発、ピストン、水や溶岩の流れ、モブで壊れません。
 - 空いている場所に置きます（溶岩や水の中なら上に、壁の中なら横に、奈落に落ちたなら地面の上に）。
 - `expire-after` の時間がたつと期限切れになり、中身をその場に落とすか、消します。
+- 生き返ると、お墓を指す**コンパス**を受け取ります。右クリックで、座標・距離・残り時間を表示します。
+  お墓がなくなると、コンパスも消えます。
+- `/graves tp` で、経験値レベルを払ってお墓にテレポートできます（標準はオフ。管理者はいつでも可）。
 - サーバーを再起動しても残ります。`/graves` で、自分のお墓の座標と残り時間を確認できます。
+- ワールドごとに、お墓を作らないようにできます。
 - [BoundPack](https://github.com/AxAce67/BoundPack) を `on-death: drop` で使っていると、バックパックの中身もお墓に入ります。
 - メッセージは日本語と英語。プレイヤーのゲームの言語に合わせて自動で切り替え
 
@@ -34,6 +39,9 @@
 | コマンド | 権限 | |
 |---|---|---|
 | `/graves` | `boundgrave.use` | 自分のお墓の座標と残り時間 |
+| `/graves compass [番号]` | `boundgrave.use` | お墓を指すコンパスを受け取る（標準は一番新しいお墓） |
+| `/graves tp [番号]` | `boundgrave.use` | 自分のお墓にテレポート（`teleport.enabled` のとき。レベルを消費） |
+| `/graves tp <プレイヤー> [番号]` | `boundgrave.admin` | 他のプレイヤーのお墓にテレポート |
 | `/graves list <プレイヤー>` | `boundgrave.admin` | 他のプレイヤーのお墓 |
 | `/graves reload` | `boundgrave.admin` | 設定とメッセージを再読み込み |
 
@@ -52,6 +60,10 @@
 | `grave.xp` | 経験値の扱い。`dropped`（Minecraft が落とす分）、`all`（全部）、`none`（入れない） |
 | `grave.search-radius` | 死んだ場所に置けないとき、空いている場所を探す範囲（ブロック数） |
 | `grave.hologram` | お墓の上の文字。`{player}`、`{items}`、`{xp}`、`{time}` が使えます |
+| `grave.keep-leftovers` | 入りきらないアイテムをお墓に残す（`false` で足元に落とす） |
+| `grave.disabled-worlds` | お墓を作らないワールド（例: `[minigame]`） |
+| `compass.enabled` / `compass.on-respawn` | お墓のコンパスを使う / 生き返ったときに渡す |
+| `teleport.enabled` / `teleport.cost-levels` | `/graves tp` を使えるようにする / 消費するレベル |
 
 keepInventory が有効なときは、お墓は作りません。メッセージを変えたいときは、
 `plugins/BoundGrave/lang/messages_ja.properties` を作り、変えたいキーだけを書いてください。

@@ -53,6 +53,11 @@ class DurationsAndConfigTest {
             assertEquals(PluginConfig.ExpireAction.DROP, c.onExpire());
             assertEquals(PluginConfig.XpMode.DROPPED, c.xp());
             assertEquals(3, c.hologramLines().size());
+            assertTrue(c.keepLeftovers());
+            assertTrue(c.disabledWorlds().isEmpty());
+            assertTrue(c.compass().enabled() && c.compass().onRespawn());
+            assertEquals(false, c.teleport().enabled());
+            assertEquals(5, c.teleport().costLevels());
         }
     }
 
