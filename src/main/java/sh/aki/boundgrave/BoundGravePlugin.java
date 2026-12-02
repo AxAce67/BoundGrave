@@ -1,12 +1,15 @@
 package sh.aki.boundgrave;
 
+import org.bukkit.Material;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
 import sh.aki.boundgrave.command.GravesCommand;
 import sh.aki.boundgrave.config.PluginConfig;
 import sh.aki.boundgrave.grave.Compasses;
+import sh.aki.boundgrave.grave.DeathLog;
 import sh.aki.boundgrave.grave.GraveStore;
 import sh.aki.boundgrave.grave.Graves;
+import sh.aki.boundgrave.grave.Preview;
 import sh.aki.boundgrave.i18n.Messages;
 
 import java.io.IOException;
@@ -18,6 +21,8 @@ public final class BoundGravePlugin extends JavaPlugin {
     private volatile Messages messages;
     private Graves graves;
     private Compasses compasses;
+    private Preview preview;
+    private DeathLog deathLog;
 
     @Override
     public void onEnable() {
@@ -25,6 +30,7 @@ public final class BoundGravePlugin extends JavaPlugin {
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
+        deathLog = new DeathLog(getDataFolder().toPath().resolve("deaths"), getLogger());
         graves = new Graves(this, new GraveStore(getDataFolder().toPath().resolve("graves"), getLogger()));
         try {
             graves.loadAll();
@@ -34,6 +40,8 @@ public final class BoundGravePlugin extends JavaPlugin {
             return;
         }
         compasses = new Compasses(this);
+        preview = new Preview(this);
+        getServer().getPluginManager().registerEvents(preview, this);
         getServer().getPluginManager().registerEvents(graves, this);
         getServer().getPluginManager().registerEvents(compasses, this);
         GravesCommand command = new GravesCommand(this);
@@ -55,7 +63,7 @@ public final class BoundGravePlugin extends JavaPlugin {
         try {
             saveDefaultConfig();
             reloadConfig();
-            PluginConfig parsed = PluginConfig.parse(getConfig());
+            PluginConfig parsed = PluginConfig.parse(getConfig(), BoundGravePlugin::isItem, BoundGravePlugin::isBlock);
             Messages loaded = Messages.load(parsed.language(), getDataFolder().toPath().resolve("lang"));
             parsed.warnings().forEach(w -> getLogger().warning("config.yml: " + w));
             settings = parsed;
@@ -65,6 +73,16 @@ public final class BoundGravePlugin extends JavaPlugin {
             getLogger().severe("Could not load the configuration: " + e);
             return settings != null;
         }
+    }
+
+    public static boolean isItem(String name) {
+        Material m = Material.matchMaterial(name);
+        return m != null && m.isItem() && !m.isAir();
+    }
+
+    public static boolean isBlock(String name) {
+        Material m = Material.matchMaterial(name);
+        return m != null && m.isBlock() && m.isSolid() || m == Material.PLAYER_HEAD;
     }
 
     public void reload() {
@@ -87,5 +105,13 @@ public final class BoundGravePlugin extends JavaPlugin {
 
     public Compasses compasses() {
         return compasses;
+    }
+
+    public Preview preview() {
+        return preview;
+    }
+
+    public DeathLog deathLog() {
+        return deathLog;
     }
 }

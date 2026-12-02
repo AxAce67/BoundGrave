@@ -26,6 +26,13 @@ grave:
   keep-leftovers: true
   # Worlds without graves, where items drop as usual.
   disabled-worlds: []
+  # Items that never go into a grave and drop as usual, e.g. [TOTEM_OF_UNDYING].
+  ignored-items: []
+  # Do not put graves where the player could not build (WorldGuard, GriefPrevention and other protection
+  # plugins); a nearby spot is used instead, or the death spot if there is none.
+  respect-protection: true
+  # The grave block. PLAYER_HEAD shows the player's head; any other block works too.
+  block: PLAYER_HEAD
   hologram:
     enabled: true
     # Placeholders: {player} {items} {xp} {time}
@@ -33,6 +40,11 @@ grave:
       - "<gold>{player}"
       - "<gray>{items} items · {xp} XP"
       - "<yellow>{time}"
+
+# What players had when they died, for admins: /graves deaths <player>, /graves restore <player> <number>.
+death-log:
+  # Deaths kept per player. 0 = no log.
+  keep: 10
 
 # A compass that points to the grave. It disappears when the grave is collected or expires.
 compass:

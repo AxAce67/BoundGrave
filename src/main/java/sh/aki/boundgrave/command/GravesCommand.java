@@ -2,24 +2,31 @@ package sh.aki.boundgrave.command;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.World;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 import sh.aki.boundgrave.BoundGravePlugin;
 import sh.aki.boundgrave.config.Durations;
 import sh.aki.boundgrave.grave.GraveRecord;
 import sh.aki.boundgrave.grave.Graves;
 import sh.aki.boundgrave.i18n.Messages;
 
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 
 public final class GravesCommand implements TabExecutor {
 
     private static final String ADMIN = "boundgrave.admin";
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("MM-dd HH:mm").withZone(ZoneId.systemDefault());
     private final BoundGravePlugin plugin;
 
     public GravesCommand(BoundGravePlugin plugin) {
@@ -40,6 +47,8 @@ public final class GravesCommand implements TabExecutor {
             }
             case "help" -> help(sender);
             case "tp" -> teleport(sender, args);
+            case "deaths" -> deaths(sender, args);
+            case "restore" -> restore(sender, args);
             case "compass" -> compass(sender, args);
             case "list" -> {
                 if (!sender.hasPermission(ADMIN)) {
@@ -128,6 +137,89 @@ public final class GravesCommand implements TabExecutor {
         }
     }
 
+    private UUID uuidOf(String name) {
+        Player online = Bukkit.getPlayerExact(name);
+        if (online != null) {
+            return online.getUniqueId();
+        }
+        OfflinePlayer cached = Bukkit.getOfflinePlayerIfCached(name);
+        return cached == null ? null : cached.getUniqueId();
+    }
+
+    private void deaths(CommandSender sender, String[] args) {
+        Messages m = plugin.messages();
+        if (!sender.hasPermission(ADMIN)) {
+            m.send(sender, "error.no-permission");
+            return;
+        }
+        if (args.length < 2) {
+            m.send(sender, "usage.deaths");
+            return;
+        }
+        UUID id = uuidOf(args[1]);
+        List<GraveRecord> log = id == null ? List.of() : plugin.deathLog().of(id);
+        if (log.isEmpty()) {
+            m.send(sender, "deaths.none", args[1]);
+            return;
+        }
+        m.send(sender, "deaths.header", args[1], log.size());
+        for (int i = 0; i < log.size(); i++) {
+            GraveRecord r = log.get(i);
+            World w = Bukkit.getWorld(r.world());
+            m.send(sender, "deaths.entry", i + 1, TIME.format(Instant.ofEpochMilli(r.createdAt())),
+                    w == null ? "?" : w.getName(), r.x(), r.y(), r.z(), r.items().size(), r.xp());
+        }
+    }
+
+    private void restore(CommandSender sender, String[] args) {
+        Messages m = plugin.messages();
+        if (!sender.hasPermission(ADMIN)) {
+            m.send(sender, "error.no-permission");
+            return;
+        }
+        if (args.length < 3) {
+            m.send(sender, "usage.restore");
+            return;
+        }
+        Player target = Bukkit.getPlayerExact(args[1]);
+        if (target == null) {
+            m.send(sender, "error.not-online", args[1]);
+            return;
+        }
+        List<GraveRecord> log = plugin.deathLog().of(target.getUniqueId());
+        int n;
+        try {
+            n = Integer.parseInt(args[2]);
+        } catch (NumberFormatException e) {
+            n = 0;
+        }
+        if (n < 1 || n > log.size()) {
+            m.send(sender, "error.bad-number", args[2], log.size());
+            return;
+        }
+        GraveRecord r = log.get(n - 1);
+        int given = 0;
+        try {
+            for (byte[] bytes : r.items()) {
+                ItemStack item = ItemStack.deserializeBytes(bytes);
+                given += item.getAmount();
+                target.getInventory().addItem(item).values()
+                        .forEach(rest -> target.getWorld().dropItemNaturally(target.getLocation(), rest));
+            }
+        } catch (RuntimeException e) {
+            m.send(sender, "restore.failed");
+            plugin.getLogger().warning("Could not restore a death of " + target.getName() + ": " + e);
+            return;
+        }
+        if (r.xp() > 0) {
+            target.giveExp(r.xp());
+        }
+        plugin.getLogger().info(sender.getName() + " restored death #" + n + " of " + target.getName()
+                + " (" + given + " items, " + r.xp() + " XP)");
+        m.send(sender, "restore.done", target.getName(), given, r.xp());
+        m.send(target, "restore.received", given, r.xp());
+    }
+
     private void compass(CommandSender sender, String[] args) {
         Messages m = plugin.messages();
         if (!(sender instanceof Player player)) {
@@ -179,6 +271,8 @@ public final class GravesCommand implements TabExecutor {
         }
         if (sender.hasPermission(ADMIN)) {
             m.send(sender, "help.tp-other");
+            m.send(sender, "help.deaths");
+            m.send(sender, "help.restore");
             m.send(sender, "help.list");
             m.send(sender, "help.reload");
         }
@@ -193,10 +287,10 @@ public final class GravesCommand implements TabExecutor {
                 options.add("tp");
             }
             if (sender.hasPermission(ADMIN)) {
-                options.addAll(List.of("list", "reload"));
+                options.addAll(List.of("list", "deaths", "restore", "reload"));
             }
-        } else if (args.length == 2 && (args[0].equalsIgnoreCase("list") || args[0].equalsIgnoreCase("tp"))
-                && sender.hasPermission(ADMIN)) {
+        } else if (args.length == 2 && sender.hasPermission(ADMIN)
+                && List.of("list", "tp", "deaths", "restore").contains(args[0].toLowerCase(Locale.ROOT))) {
             Bukkit.getOnlinePlayers().forEach(p -> options.add(p.getName()));
         }
         String prefix = args[args.length - 1].toLowerCase(Locale.ROOT);

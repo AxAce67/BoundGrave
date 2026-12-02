@@ -16,10 +16,15 @@ experience go into it instead of scattering on the ground.
 
 - **Right click** the grave to get everything back. Armour goes straight onto empty armour slots, and what
   does not fit into the inventory stays in the grave.
+- **Sneak and right click** to look inside without taking anything.
 - **Break** it to drop everything on the spot.
 - Only the owner can open it at first; after `public-after` anyone can.
 - Safe from explosions, pistons, flowing water and lava, and mobs.
 - Placed on a free spot: out of lava and water, beside a wall, or on solid ground after falling into the void.
+  Spots where the player could not build (WorldGuard, GriefPrevention and other protection plugins) are
+  avoided when there is another one nearby.
+- Items you choose never go into graves. The grave block can be any block instead of the head.
+- A **death log** for admins: `/graves deaths <player>` shows what they had, `/graves restore` gives it back.
 - Expires after `expire-after`: the items drop where the grave was, or are deleted.
 - A **grave compass** after respawning points to the grave; right click it for coordinates, distance and time
   left. It disappears when the grave is gone.
@@ -44,6 +49,8 @@ experience go into it instead of scattering on the ground.
 | `/graves tp [number]` | `boundgrave.use` | Teleport to your grave, when `teleport.enabled` (costs levels) |
 | `/graves tp <player> [number]` | `boundgrave.admin` | Teleport to another player's grave |
 | `/graves list <player>` | `boundgrave.admin` | Another player's graves |
+| `/graves deaths <player>` | `boundgrave.admin` | What a player had in their last deaths |
+| `/graves restore <player> <number>` | `boundgrave.admin` | Give those items and XP back (player must be online) |
 | `/graves reload` | `boundgrave.admin` | Reload config and messages |
 
 `boundgrave.use` (everyone) gets a grave on death. `boundgrave.admin` (operators) can open and break any grave.
@@ -63,12 +70,18 @@ grave:
   death-message: true
   keep-leftovers: true    # false: what does not fit is dropped at the feet
   disabled-worlds: []
+  ignored-items: []       # e.g. [TOTEM_OF_UNDYING]
+  respect-protection: true
+  block: PLAYER_HEAD      # or any other block
   hologram:
     enabled: true
     lines:                # {player} {items} {xp} {time}
       - "<gold>{player}"
       - "<gray>{items} items · {xp} XP"
       - "<yellow>{time}"
+
+death-log:
+  keep: 10                # deaths per player, 0 = off
 
 compass:
   enabled: true

@@ -212,6 +212,50 @@ function setConfig(pairs) {
     check('no grave in a disabled world', +afterCount[1] === +before[1] && await passed(dropped('coal')),
       `(graves ${before[1]} -> ${afterCount[1]})`);
 
+    fs.writeFileSync(cf, fs.readFileSync(cf, 'utf8').replace('disabled-worlds: [world]', 'disabled-worlds: []'));
+    cmd('graves reload'); await sleep(500);
+
+    // 12. sneaking + right click only shows what is inside
+    cmd('clear Tester'); cmd('kill @e[type=item]'); cmd('give Tester quartz 6'); await sleep(500);
+    g = await dieAway(bot, 'Tester');
+    block = await goTo(bot, 'Tester', g);
+    bot.setControlState('sneak', true); await sleep(500);
+    const shown = new Promise((res) => bot.once('windowOpen', res));
+    await bot.activateBlock(block).catch(() => {});
+    const pw = await Promise.race([shown, sleep(4000).then(() => null)]);
+    let previewOk = false;
+    if (pw) {
+      await sleep(400);
+      const slot = pw.slots.findIndex((x, i) => i < pw.inventoryStart && x && x.name === 'quartz');
+      if (slot >= 0) { await bot.clickWindow(slot, 0, 1); await sleep(500); }
+      previewOk = slot >= 0;
+      bot.closeWindow(pw); await sleep(400);
+    }
+    bot.setControlState('sneak', false); await sleep(300);
+    const still = await graveOf('Tester');
+    check('sneak + right click shows the contents only', previewOk && !!still && still.items === 6
+      && (await itemsHeld('Tester', 'quartz')) === 0, still ? `(${still.items} still in the grave)` : '');
+    await bot.activateBlock(block).catch(() => {}); await sleep(1000);
+
+    // 13. ignored items drop as usual; 14. the death log can be given back by an admin
+    fs.writeFileSync(cf, fs.readFileSync(cf, 'utf8').replace('ignored-items: []', 'ignored-items: [SLIME_BALL]'));
+    cmd('graves reload'); await sleep(500);
+    cmd('clear Tester'); cmd('kill @e[type=item]'); cmd('give Tester slime_ball 2'); cmd('give Tester flint 3'); await sleep(500);
+    g = await dieAway(bot, 'Tester');
+    check('ignored items drop as usual', !!g && g.items === 3 && await passed(dropped('slime_ball')), g ? `(${g.items} in the grave)` : '');
+    const deaths = await ask('graves deaths Tester', /Deaths of Tester \((\d+)\)/);
+    check('deaths are logged', !!deaths && +deaths[1] >= 1, deaths ? `(${deaths[1]} logged)` : '');
+    cmd('clear Tester'); await sleep(300);
+    await ask(`graves restore Tester ${deaths ? deaths[1] : 1}`, /Gave/);
+    check('an admin can give a death back', (await itemsHeld('Tester', 'flint')) === 3 && (await itemsHeld('Tester', 'slime_ball')) === 2);
+
+    // 15. another block instead of the head
+    fs.writeFileSync(cf, fs.readFileSync(cf, 'utf8').replace('block: PLAYER_HEAD', 'block: MOSSY_COBBLESTONE'));
+    cmd('graves reload'); await sleep(500);
+    cmd('clear Tester'); cmd('give Tester flint 1'); await sleep(300);
+    g = await dieAway(bot, 'Tester');
+    check('the grave block can be changed', !!g && await passed(`execute if block ${g.x} ${g.y} ${g.z} minecraft:mossy_cobblestone`));
+
     other2.quit(); bot.quit(); await sleep(1000);
     const errors = (log.match(/Exception|SEVERE|\[ERROR\]/g) || []).length;
     check('no errors in the log', errors === 0, `(${errors})`);

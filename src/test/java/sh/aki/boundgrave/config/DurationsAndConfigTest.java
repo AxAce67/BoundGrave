@@ -15,6 +15,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DurationsAndConfigTest {
 
+    private static final java.util.function.Predicate<String> ITEMS = java.util.Set.of("TOTEM_OF_UNDYING", "STONE")::contains;
+    private static final java.util.function.Predicate<String> BLOCKS = java.util.Set.of("PLAYER_HEAD", "STONE")::contains;
+
     @Test
     void durations() {
         assertEquals(45, Durations.parse("45s"));
@@ -46,7 +49,7 @@ class DurationsAndConfigTest {
     @Test
     void bundledConfigLoadsCleanly() throws Exception {
         try (InputStream in = getClass().getClassLoader().getResourceAsStream("config.yml")) {
-            PluginConfig c = PluginConfig.parse(YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8)));
+            PluginConfig c = PluginConfig.parse(YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8)), ITEMS, BLOCKS);
             assertEquals(List.of(), c.warnings());
             assertEquals(1800, c.expireSeconds());
             assertEquals(900, c.publicAfterSeconds());
@@ -58,21 +61,26 @@ class DurationsAndConfigTest {
             assertTrue(c.compass().enabled() && c.compass().onRespawn());
             assertEquals(false, c.teleport().enabled());
             assertEquals(5, c.teleport().costLevels());
+            assertEquals("PLAYER_HEAD", c.block());
+            assertTrue(c.respectProtection());
+            assertEquals(10, c.deathLogKeep());
         }
     }
 
     @Test
     void badValuesFallBack() throws Exception {
         YamlConfiguration y = new YamlConfiguration();
-        y.loadFromString("grave: {expire-after: soon, on-expire: burn, xp: lots, max-per-player: -2, search-radius: 99, public-after: never}");
-        PluginConfig c = PluginConfig.parse(y);
+        y.loadFromString("grave: {expire-after: soon, on-expire: burn, xp: lots, max-per-player: -2, search-radius: 99, public-after: never, block: NOPE, ignored-items: [totem_of_undying, NOPE]}");
+        PluginConfig c = PluginConfig.parse(y, ITEMS, BLOCKS);
         assertEquals(1800, c.expireSeconds());
         assertEquals(PluginConfig.ExpireAction.DROP, c.onExpire());
         assertEquals(PluginConfig.XpMode.DROPPED, c.xp());
         assertEquals(0, c.maxPerPlayer());
         assertEquals(16, c.searchRadius());
         assertEquals(Durations.NEVER, c.publicAfterSeconds());
-        assertEquals(5, c.warnings().size());
+        assertEquals(7, c.warnings().size());
+        assertEquals("PLAYER_HEAD", c.block());
+        assertEquals(java.util.Set.of("TOTEM_OF_UNDYING"), c.ignoredItems());
         assertTrue(c.hologram());
     }
 }

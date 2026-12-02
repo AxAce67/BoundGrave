@@ -16,10 +16,14 @@
 
 - お墓を**右クリック**すると、全部が戻ってきます。防具は、空いていればそのまま装備されます。
   インベントリに入りきらない分は、お墓に残ります。
+- **しゃがんで右クリック**すると、取り出さずに中身だけを見られます。
 - お墓を**壊す**と、中身がその場に落ちます。
 - 最初は持ち主だけが開けます。`public-after` の時間がたつと、誰でも開けるようになります。
 - 爆発、ピストン、水や溶岩の流れ、モブで壊れません。
 - 空いている場所に置きます（溶岩や水の中なら上に、壁の中なら横に、奈落に落ちたなら地面の上に）。
+  WorldGuard や GriefPrevention などの保護プラグインで、そのプレイヤーが建築できない場所は、近くに別の場所があれば避けます。
+- 指定したアイテムはお墓に入れません。お墓のブロックは、頭以外の好きなブロックにもできます。
+- 管理者向けの**死亡記録**: `/graves deaths <プレイヤー>` で死んだときの持ち物を確認し、`/graves restore` で戻せます。
 - `expire-after` の時間がたつと期限切れになり、中身をその場に落とすか、消します。
 - 生き返ると、お墓を指す**コンパス**を受け取ります。右クリックで、座標・距離・残り時間を表示します。
   お墓がなくなると、コンパスも消えます。
@@ -43,6 +47,8 @@
 | `/graves tp [番号]` | `boundgrave.use` | 自分のお墓にテレポート（`teleport.enabled` のとき。レベルを消費） |
 | `/graves tp <プレイヤー> [番号]` | `boundgrave.admin` | 他のプレイヤーのお墓にテレポート |
 | `/graves list <プレイヤー>` | `boundgrave.admin` | 他のプレイヤーのお墓 |
+| `/graves deaths <プレイヤー>` | `boundgrave.admin` | 最近死んだときの持ち物 |
+| `/graves restore <プレイヤー> <番号>` | `boundgrave.admin` | その持ち物と経験値を戻す（相手がオンラインのとき） |
 | `/graves reload` | `boundgrave.admin` | 設定とメッセージを再読み込み |
 
 `boundgrave.use`（全員）があると、死んだときにお墓ができます。`boundgrave.admin`（OP）は、どのお墓でも開けたり壊したりできます。
@@ -62,6 +68,10 @@
 | `grave.hologram` | お墓の上の文字。`{player}`、`{items}`、`{xp}`、`{time}` が使えます |
 | `grave.keep-leftovers` | 入りきらないアイテムをお墓に残す（`false` で足元に落とす） |
 | `grave.disabled-worlds` | お墓を作らないワールド（例: `[minigame]`） |
+| `grave.ignored-items` | お墓に入れないアイテム（例: `[TOTEM_OF_UNDYING]`） |
+| `grave.respect-protection` | 保護プラグインで建築できない場所を避ける |
+| `grave.block` | お墓のブロック（標準は `PLAYER_HEAD`） |
+| `death-log.keep` | 1人あたりの死亡記録の数（0 で記録しない） |
 | `compass.enabled` / `compass.on-respawn` | お墓のコンパスを使う / 生き返ったときに渡す |
 | `teleport.enabled` / `teleport.cost-levels` | `/graves tp` を使えるようにする / 消費するレベル |
 

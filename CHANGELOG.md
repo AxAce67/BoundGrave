@@ -14,6 +14,10 @@ First version.
 - Grave compass after respawning, `/graves compass`
 - `/graves tp` to your grave for experience levels (off by default), and for admins to any grave
 - Disabled worlds
+- Sneak and right click to look inside without taking anything (with pages for large graves)
+- Ignored items that drop as usual; any block instead of the head
+- Placement avoids spots where the player could not build (works with any protection plugin)
+- Death log with `/graves deaths` and `/graves restore` for admins
 - Owner-only at first, public after a configurable time; expiry with drop or delete
 - Protection from explosions, pistons, liquids and mobs; safe placement
 - Graves kept across restarts; `/graves`, `/graves list`, `/graves reload`

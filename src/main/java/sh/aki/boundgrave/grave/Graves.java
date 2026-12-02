@@ -25,6 +25,7 @@ import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockFromToEvent;
 import org.bukkit.event.block.BlockPistonExtendEvent;
 import org.bukkit.event.block.BlockPistonRetractEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
@@ -47,6 +48,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
  * Graves: created on death, collected by right click, dropped when broken or expired. The grave file is
@@ -160,11 +162,16 @@ public final class Graves implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onDeath(PlayerDeathEvent event) {
         Player player = event.getPlayer();
-        if (event.getKeepInventory() || !player.hasPermission("boundgrave.use")
+        if (event.getKeepInventory()) {
+            return;
+        }
+        List<ItemStack> all = event.getDrops().stream().filter(i -> i != null && !i.getType().isAir()).toList();
+        plugin.deathLog().record(player, all, event.getDroppedExp(), config().deathLogKeep());
+        if (!player.hasPermission("boundgrave.use")
                 || config().disabledWorlds().contains(player.getWorld().getName().toLowerCase(Locale.ROOT))) {
             return;
         }
-        List<ItemStack> items = event.getDrops().stream().filter(i -> i != null && !i.getType().isAir()).toList();
+        List<ItemStack> items = all.stream().filter(i -> !ignored(i)).toList();
         int xp = switch (config().xp()) {
             case DROPPED -> event.getDroppedExp();
             case ALL -> Experience.total(player.getLevel(), player.getExp());
@@ -173,7 +180,7 @@ public final class Graves implements Listener {
         if (items.isEmpty() && xp == 0) {
             return;
         }
-        Optional<Block> spot = findSpot(player.getLocation());
+        Optional<Block> spot = findSpot(player, player.getLocation());
         if (spot.isEmpty()) {
             plugin.messages().send(player, "grave.no-space");
             return;
@@ -189,7 +196,7 @@ public final class Graves implements Listener {
             return;
         }
         Grave g = new Grave(record, new ArrayList<>(items.stream().map(ItemStack::clone).toList()));
-        event.getDrops().clear();
+        event.getDrops().removeIf(i -> i != null && !i.getType().isAir() && !ignored(i));
         if (config().xp() != PluginConfig.XpMode.NONE) {
             event.setDroppedExp(0);
         }
@@ -209,7 +216,33 @@ public final class Graves implements Listener {
         }
     }
 
-    private Optional<Block> findSpot(Location death) {
+    private boolean ignored(ItemStack item) {
+        return config().ignoredItems().contains(item.getType().name());
+    }
+
+    /** Respects protection plugins when configured; falls back to ignoring them rather than losing the grave. */
+    private Optional<Block> findSpot(Player player, Location death) {
+        if (config().respectProtection()) {
+            Optional<Block> allowed = findSpot(death, b -> canBuild(player, b));
+            if (allowed.isPresent()) {
+                return allowed;
+            }
+        }
+        return findSpot(death, b -> true);
+    }
+
+    /**
+     * Asks the protection plugins by firing a block place event that is never carried out. This works with
+     * any of them (WorldGuard, GriefPrevention, Lands, ...) without depending on their APIs.
+     */
+    private static boolean canBuild(Player player, Block b) {
+        BlockPlaceEvent check = new BlockPlaceEvent(b, b.getState(), b.getRelative(BlockFace.DOWN),
+                new ItemStack(Material.PLAYER_HEAD), player, true, EquipmentSlot.HAND);
+        Bukkit.getPluginManager().callEvent(check);
+        return !check.isCancelled() && check.canBuild();
+    }
+
+    private Optional<Block> findSpot(Location death, Predicate<Block> allowed) {
         World w = death.getWorld();
         int min = w.getMinHeight();
         int max = w.getMaxHeight();
@@ -227,8 +260,11 @@ public final class Graves implements Listener {
                 y = spawn.getBlockY();
             }
         }
-        return Placement.find((bx, by, bz) -> kind(w.getBlockAt(bx, by, bz)), x, y, z, min, max,
-                config().searchRadius()).map(s -> w.getBlockAt(s.x(), s.y(), s.z()));
+        return Placement.find((bx, by, bz) -> {
+            Block b = w.getBlockAt(bx, by, bz);
+            Placement.Kind k = kind(b);
+            return k == Placement.Kind.FREE && !allowed.test(b) ? Placement.Kind.SOLID : k;
+        }, x, y, z, min, max, config().searchRadius()).map(s -> w.getBlockAt(s.x(), s.y(), s.z()));
     }
 
     private Placement.Kind kind(Block b) {
@@ -241,8 +277,17 @@ public final class Graves implements Listener {
         return b.isEmpty() || b.isReplaceable() ? Placement.Kind.FREE : Placement.Kind.SOLID;
     }
 
+    private Material graveBlock() {
+        Material m = Material.matchMaterial(config().block());
+        return m == null ? Material.PLAYER_HEAD : m;
+    }
+
+    private boolean isGraveBlock(Block b) {
+        return b.getType() == Material.PLAYER_HEAD || b.getType() == graveBlock();
+    }
+
     private void placeHead(Grave g, Block block, float yaw) {
-        block.setType(Material.PLAYER_HEAD, false);
+        block.setType(graveBlock(), false);
         if (block.getBlockData() instanceof Rotatable r) {
             r.setRotation(facing(yaw));
             block.setBlockData(r, false);
@@ -371,7 +416,7 @@ public final class Graves implements Listener {
         World w = Bukkit.getWorld(g.record.world());
         if (w != null) {
             Block b = w.getBlockAt(g.record.x(), g.record.y(), g.record.z());
-            if (b.getType() == Material.PLAYER_HEAD) {
+            if (isGraveBlock(b)) {
                 b.setType(Material.AIR, false);
             }
         }
@@ -418,7 +463,7 @@ public final class Graves implements Listener {
     /** The head may be missing if the world was not saved after the grave was made. */
     private void restore(Grave g, World w) {
         Block b = w.getBlockAt(g.record.x(), g.record.y(), g.record.z());
-        if (b.getType() != Material.PLAYER_HEAD && (b.isEmpty() || b.isReplaceable())) {
+        if (!isGraveBlock(b) && (b.isEmpty() || b.isReplaceable())) {
             placeHead(g, b, 0);
         }
         showDisplay(g, w);
@@ -457,7 +502,11 @@ public final class Graves implements Listener {
         event.setCancelled(true);
         Player player = event.getPlayer();
         if (mayOpen(player, g)) {
-            collect(player, g);
+            if (player.isSneaking()) {
+                plugin.preview().open(player, g);
+            } else {
+                collect(player, g);
+            }
         } else {
             locked(player, g);
         }
