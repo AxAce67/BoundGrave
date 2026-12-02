@@ -1,0 +1,496 @@
+package sh.aki.boundgrave.grave;
+
+import net.kyori.adventure.key.Key;
+import net.kyori.adventure.sound.Sound;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
+import org.bukkit.Chunk;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.block.Skull;
+import org.bukkit.block.data.Rotatable;
+import org.bukkit.entity.Display;
+import org.bukkit.entity.ExperienceOrb;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.TextDisplay;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockExplodeEvent;
+import org.bukkit.event.block.BlockFromToEvent;
+import org.bukkit.event.block.BlockPistonExtendEvent;
+import org.bukkit.event.block.BlockPistonRetractEvent;
+import org.bukkit.event.entity.EntityChangeBlockEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.world.ChunkLoadEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
+import sh.aki.boundgrave.BoundGravePlugin;
+import sh.aki.boundgrave.config.Durations;
+import sh.aki.boundgrave.config.PluginConfig;
+import sh.aki.boundgrave.text.Text;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * Graves: created on death, collected by right click, dropped when broken or expired. The grave file is
+ * written before the items are taken from the death drops, so a failure keeps the normal drops instead.
+ */
+public final class Graves implements Listener {
+
+    record Pos(UUID world, int x, int y, int z) {
+        static Pos of(Block b) {
+            return new Pos(b.getWorld().getUID(), b.getX(), b.getY(), b.getZ());
+        }
+    }
+
+    public static final class Grave {
+        final GraveRecord record;
+        final List<ItemStack> items;
+        TextDisplay display;
+
+        Grave(GraveRecord record, List<ItemStack> items) {
+            this.record = record;
+            this.items = items;
+        }
+
+        public GraveRecord record() {
+            return record;
+        }
+
+        public int itemCount() {
+            return items.stream().mapToInt(ItemStack::getAmount).sum();
+        }
+
+        Pos pos() {
+            return new Pos(record.world(), record.x(), record.y(), record.z());
+        }
+    }
+
+    private final BoundGravePlugin plugin;
+    private final GraveStore store;
+    private final Map<Pos, Grave> byPos = new HashMap<>();
+
+    public Graves(BoundGravePlugin plugin, GraveStore store) {
+        this.plugin = plugin;
+        this.store = store;
+    }
+
+    private PluginConfig config() {
+        return plugin.settings();
+    }
+
+    public void loadAll() throws IOException {
+        for (GraveRecord r : store.loadAll()) {
+            List<ItemStack> items = new ArrayList<>();
+            try {
+                for (byte[] b : r.items()) {
+                    items.add(ItemStack.deserializeBytes(b));
+                }
+            } catch (RuntimeException e) {
+                plugin.getLogger().severe("Could not read the items of grave " + r.id() + " (" + e + "); it is left untouched");
+                continue;
+            }
+            Grave g = new Grave(r, items);
+            byPos.put(g.pos(), g);
+            World w = Bukkit.getWorld(r.world());
+            if (w != null && w.isChunkLoaded(r.x() >> 4, r.z() >> 4)) {
+                restore(g, w);
+            }
+        }
+    }
+
+    public List<Grave> of(UUID owner) {
+        return byPos.values().stream().filter(g -> g.record.owner().equals(owner))
+                .sorted(Comparator.comparingLong(g -> g.record.createdAt())).toList();
+    }
+
+    public List<Grave> ofName(String name) {
+        return byPos.values().stream().filter(g -> g.record.ownerName().equalsIgnoreCase(name))
+                .sorted(Comparator.comparingLong(g -> g.record.createdAt())).toList();
+    }
+
+    /** Seconds until the grave expires, or {@link Durations#NEVER}. */
+    public long secondsLeft(Grave g) {
+        long expire = config().expireSeconds();
+        if (expire == Durations.NEVER) {
+            return Durations.NEVER;
+        }
+        return Math.max(0, expire - (System.currentTimeMillis() - g.record.createdAt()) / 1000);
+    }
+
+    private long secondsUntilPublic(Grave g) {
+        long after = config().publicAfterSeconds();
+        if (after == Durations.NEVER) {
+            return Durations.NEVER;
+        }
+        return Math.max(0, after - (System.currentTimeMillis() - g.record.createdAt()) / 1000);
+    }
+
+    private boolean mayOpen(Player p, Grave g) {
+        return p.getUniqueId().equals(g.record.owner()) || p.hasPermission("boundgrave.admin") || secondsUntilPublic(g) == 0;
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onDeath(PlayerDeathEvent event) {
+        Player player = event.getPlayer();
+        if (event.getKeepInventory() || !player.hasPermission("boundgrave.use")) {
+            return;
+        }
+        List<ItemStack> items = event.getDrops().stream().filter(i -> i != null && !i.getType().isAir()).toList();
+        int xp = switch (config().xp()) {
+            case DROPPED -> event.getDroppedExp();
+            case ALL -> Experience.total(player.getLevel(), player.getExp());
+            case NONE -> 0;
+        };
+        if (items.isEmpty() && xp == 0) {
+            return;
+        }
+        Optional<Block> spot = findSpot(player.getLocation());
+        if (spot.isEmpty()) {
+            plugin.messages().send(player, "grave.no-space");
+            return;
+        }
+        Block block = spot.get();
+        GraveRecord record = new GraveRecord(UUID.randomUUID(), player.getUniqueId(), player.getName(),
+                block.getWorld().getUID(), block.getX(), block.getY(), block.getZ(), System.currentTimeMillis(), xp,
+                items.stream().map(ItemStack::serializeAsBytes).toList());
+        try {
+            store.save(record);
+        } catch (IOException e) {
+            plugin.getLogger().severe("Could not save a grave for " + player.getName() + ": " + e + " (items dropped normally)");
+            return;
+        }
+        Grave g = new Grave(record, new ArrayList<>(items.stream().map(ItemStack::clone).toList()));
+        event.getDrops().clear();
+        if (config().xp() != PluginConfig.XpMode.NONE) {
+            event.setDroppedExp(0);
+        }
+        byPos.put(g.pos(), g);
+        placeHead(g, block, player.getLocation().getYaw());
+        showDisplay(g, block.getWorld());
+        trimOldGraves(player.getUniqueId());
+        // The death is now in the grave file; save the emptied inventory too, so a crash cannot restore both.
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+            if (player.isOnline()) {
+                player.saveData();
+            }
+        });
+        if (config().deathMessage()) {
+            plugin.messages().send(player, "grave.created", block.getX(), block.getY(), block.getZ(),
+                    block.getWorld().getName());
+        }
+    }
+
+    private Optional<Block> findSpot(Location death) {
+        World w = death.getWorld();
+        int min = w.getMinHeight();
+        int max = w.getMaxHeight();
+        int x = death.getBlockX();
+        int z = death.getBlockZ();
+        int y = death.getBlockY();
+        if (y < min) {
+            int top = w.getHighestBlockYAt(x, z);
+            if (top > min || !w.getBlockAt(x, top, z).isEmpty()) {
+                y = top + 1;
+            } else {
+                Location spawn = w.getSpawnLocation();
+                x = spawn.getBlockX();
+                z = spawn.getBlockZ();
+                y = spawn.getBlockY();
+            }
+        }
+        return Placement.find((bx, by, bz) -> kind(w.getBlockAt(bx, by, bz)), x, y, z, min, max,
+                config().searchRadius()).map(s -> w.getBlockAt(s.x(), s.y(), s.z()));
+    }
+
+    private Placement.Kind kind(Block b) {
+        if (byPos.containsKey(Pos.of(b))) {
+            return Placement.Kind.SOLID;
+        }
+        if (b.isLiquid()) {
+            return Placement.Kind.LIQUID;
+        }
+        return b.isEmpty() || b.isReplaceable() ? Placement.Kind.FREE : Placement.Kind.SOLID;
+    }
+
+    private void placeHead(Grave g, Block block, float yaw) {
+        block.setType(Material.PLAYER_HEAD, false);
+        if (block.getBlockData() instanceof Rotatable r) {
+            r.setRotation(facing(yaw));
+            block.setBlockData(r, false);
+        }
+        if (block.getState() instanceof Skull skull) {
+            skull.setOwningPlayer(Bukkit.getOfflinePlayer(g.record.owner()));
+            skull.update(true, false);
+        }
+    }
+
+    private static BlockFace facing(float yaw) {
+        BlockFace[] faces = {BlockFace.SOUTH, BlockFace.SOUTH_SOUTH_WEST, BlockFace.SOUTH_WEST, BlockFace.WEST_SOUTH_WEST,
+                BlockFace.WEST, BlockFace.WEST_NORTH_WEST, BlockFace.NORTH_WEST, BlockFace.NORTH_NORTH_WEST,
+                BlockFace.NORTH, BlockFace.NORTH_NORTH_EAST, BlockFace.NORTH_EAST, BlockFace.EAST_NORTH_EAST,
+                BlockFace.EAST, BlockFace.EAST_SOUTH_EAST, BlockFace.SOUTH_EAST, BlockFace.SOUTH_SOUTH_EAST};
+        int i = Math.round(((yaw % 360) + 360) % 360 / 22.5f) % 16;
+        // The head faces the direction the player came from, toward whoever walks up to it.
+        return faces[(i + 8) % 16];
+    }
+
+    private void trimOldGraves(UUID owner) {
+        int max = config().maxPerPlayer();
+        if (max <= 0) {
+            return;
+        }
+        List<Grave> own = of(owner);
+        for (int i = 0; i < own.size() - max; i++) {
+            expire(own.get(i));
+        }
+    }
+
+    /** Everything goes into the player's inventory; armour is put on when the slot is free. */
+    private void collect(Player player, Grave g) {
+        PlayerInventory inv = player.getInventory();
+        List<ItemStack> overflow = new ArrayList<>();
+        for (ItemStack item : g.items) {
+            EquipmentSlot slot = item.getType().getEquipmentSlot();
+            if (slot != EquipmentSlot.HAND && slot != EquipmentSlot.OFF_HAND && isEmpty(inv.getItem(slot))) {
+                inv.setItem(slot, item);
+                continue;
+            }
+            overflow.addAll(inv.addItem(item).values());
+        }
+        for (ItemStack rest : overflow) {
+            player.getWorld().dropItemNaturally(player.getLocation(), rest);
+        }
+        if (g.record.xp() > 0) {
+            player.giveExp(g.record.xp());
+        }
+        int count = g.itemCount();
+        // Save the player before forgetting the grave, so a crash in between cannot lose the items.
+        player.saveData();
+        remove(g);
+        plugin.messages().send(player, "grave.collected", count, g.record.xp());
+        player.playSound(Sound.sound(Key.key("entity.item.pickup"), Sound.Source.PLAYER, 1f, 0.8f));
+    }
+
+    private static boolean isEmpty(ItemStack i) {
+        return i == null || i.getType().isAir();
+    }
+
+    private void dropAll(Grave g) {
+        World w = Bukkit.getWorld(g.record.world());
+        if (w == null) {
+            return;
+        }
+        Location at = new Location(w, g.record.x() + 0.5, g.record.y() + 0.5, g.record.z() + 0.5);
+        remove(g);
+        for (ItemStack item : g.items) {
+            w.dropItemNaturally(at, item);
+        }
+        if (g.record.xp() > 0) {
+            w.spawn(at, ExperienceOrb.class, orb -> orb.setExperience(g.record.xp()));
+        }
+    }
+
+    private void expire(Grave g) {
+        World w = Bukkit.getWorld(g.record.world());
+        if (config().onExpire() == PluginConfig.ExpireAction.DROP && w != null) {
+            w.getChunkAt(g.record.x() >> 4, g.record.z() >> 4).load();
+            dropAll(g);
+        } else {
+            remove(g);
+        }
+    }
+
+    private void remove(Grave g) {
+        byPos.remove(g.pos());
+        try {
+            store.delete(g.record.id());
+        } catch (IOException e) {
+            plugin.getLogger().severe("Could not delete grave file " + g.record.id() + ": " + e);
+        }
+        if (g.display != null) {
+            g.display.remove();
+        }
+        World w = Bukkit.getWorld(g.record.world());
+        if (w != null) {
+            Block b = w.getBlockAt(g.record.x(), g.record.y(), g.record.z());
+            if (b.getType() == Material.PLAYER_HEAD) {
+                b.setType(Material.AIR, false);
+            }
+        }
+    }
+
+    /** Called every second. */
+    public void tick() {
+        for (Grave g : List.copyOf(byPos.values())) {
+            if (secondsLeft(g) == 0) {
+                expire(g);
+            } else if (g.display != null && g.display.isValid()) {
+                g.display.text(displayText(g));
+            }
+        }
+    }
+
+    private void showDisplay(Grave g, World w) {
+        if (!config().hologram() || (g.display != null && g.display.isValid())) {
+            return;
+        }
+        Location at = new Location(w, g.record.x() + 0.5, g.record.y() + 1.1, g.record.z() + 0.5);
+        g.display = w.spawn(at, TextDisplay.class, d -> {
+            d.setPersistent(false);
+            d.setBillboard(Display.Billboard.CENTER);
+            d.text(displayText(g));
+        });
+    }
+
+    private Component displayText(Grave g) {
+        long left = secondsLeft(g);
+        Map<String, String> values = Map.of("player", g.record.ownerName(), "items", Integer.toString(g.itemCount()),
+                "xp", Integer.toString(g.record.xp()), "time", left == Durations.NEVER ? "∞" : Durations.format(left));
+        Component text = Component.empty();
+        List<String> lines = config().hologramLines();
+        for (int i = 0; i < lines.size(); i++) {
+            text = text.append(Text.parse(lines.get(i), values));
+            if (i < lines.size() - 1) {
+                text = text.append(Component.newline());
+            }
+        }
+        return text;
+    }
+
+    /** The head may be missing if the world was not saved after the grave was made. */
+    private void restore(Grave g, World w) {
+        Block b = w.getBlockAt(g.record.x(), g.record.y(), g.record.z());
+        if (b.getType() != Material.PLAYER_HEAD && (b.isEmpty() || b.isReplaceable())) {
+            placeHead(g, b, 0);
+        }
+        showDisplay(g, w);
+    }
+
+    public void hideAll() {
+        byPos.values().forEach(g -> {
+            if (g.display != null) {
+                g.display.remove();
+            }
+        });
+    }
+
+    public void showAll() {
+        for (Grave g : byPos.values()) {
+            World w = Bukkit.getWorld(g.record.world());
+            if (w != null && w.isChunkLoaded(g.record.x() >> 4, g.record.z() >> 4)) {
+                showDisplay(g, w);
+            }
+        }
+    }
+
+    private Grave at(Block b) {
+        return b == null ? null : byPos.get(Pos.of(b));
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onInteract(PlayerInteractEvent event) {
+        if (event.getAction() != Action.RIGHT_CLICK_BLOCK || event.getHand() != EquipmentSlot.HAND) {
+            return;
+        }
+        Grave g = at(event.getClickedBlock());
+        if (g == null) {
+            return;
+        }
+        event.setCancelled(true);
+        Player player = event.getPlayer();
+        if (mayOpen(player, g)) {
+            collect(player, g);
+        } else {
+            locked(player, g);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onBreak(BlockBreakEvent event) {
+        Grave g = at(event.getBlock());
+        if (g == null) {
+            return;
+        }
+        event.setCancelled(true);
+        if (mayOpen(event.getPlayer(), g)) {
+            dropAll(g);
+        } else {
+            locked(event.getPlayer(), g);
+        }
+    }
+
+    private void locked(Player player, Grave g) {
+        long until = secondsUntilPublic(g);
+        if (until == Durations.NEVER) {
+            plugin.messages().send(player, "grave.locked-forever", g.record.ownerName());
+        } else {
+            plugin.messages().send(player, "grave.locked", g.record.ownerName(), Durations.format(until));
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onEntityExplode(EntityExplodeEvent event) {
+        event.blockList().removeIf(b -> at(b) != null);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onBlockExplode(BlockExplodeEvent event) {
+        event.blockList().removeIf(b -> at(b) != null);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onPistonExtend(BlockPistonExtendEvent event) {
+        if (event.getBlocks().stream().anyMatch(b -> at(b) != null)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onPistonRetract(BlockPistonRetractEvent event) {
+        if (event.getBlocks().stream().anyMatch(b -> at(b) != null)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onFlow(BlockFromToEvent event) {
+        if (at(event.getToBlock()) != null) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onEntityChangeBlock(EntityChangeBlockEvent event) {
+        if (at(event.getBlock()) != null) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler
+    public void onChunkLoad(ChunkLoadEvent event) {
+        Chunk c = event.getChunk();
+        UUID world = c.getWorld().getUID();
+        for (Grave g : byPos.values()) {
+            if (g.record.world().equals(world) && g.record.x() >> 4 == c.getX() && g.record.z() >> 4 == c.getZ()) {
+                restore(g, c.getWorld());
+            }
+        }
+    }
+}

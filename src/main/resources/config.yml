@@ -1,0 +1,31 @@
+# BoundGrave configuration
+# Text supports MiniMessage (<green>, <bold>, ...) and legacy & colour codes.
+# Durations: 45s, 30m, 2h, 1d, or never. Changes take effect after /graves reload.
+
+config-version: 1
+
+# Message language: auto (each player's game language), en, ja
+language: auto
+
+grave:
+  # How long a grave lasts.
+  expire-after: 30m
+  # What happens then: drop (the items fall out where the grave was) or delete.
+  on-expire: drop
+  # After this, anyone can open the grave. never: only the owner (and admins).
+  public-after: 15m
+  # The oldest grave of a player expires early when a new one would go over this. 0 = no limit.
+  max-per-player: 5
+  # Experience kept in the grave: dropped (what Minecraft would drop), all, or none.
+  xp: dropped
+  # How far to look for a free spot when the death spot is blocked, in blocks.
+  search-radius: 5
+  # Tell the player where the grave is.
+  death-message: true
+  hologram:
+    enabled: true
+    # Placeholders: {player} {items} {xp} {time}
+    lines:
+      - "<gold>{player}"
+      - "<gray>{items} items · {xp} XP"
+      - "<yellow>{time}"

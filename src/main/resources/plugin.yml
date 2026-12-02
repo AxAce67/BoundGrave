@@ -1,0 +1,24 @@
+name: BoundGrave
+version: '${version}'
+main: sh.aki.boundgrave.BoundGravePlugin
+api-version: '1.20.6'
+description: Graves that keep a player's items and experience where they died.
+authors: [AxAce67]
+website: https://github.com/AxAce67/BoundGrave
+softdepend: [BoundPack]
+
+commands:
+  graves:
+    description: Your graves and where they are
+    usage: /graves [reload]
+    aliases: [grave, boundgrave]
+
+permissions:
+  boundgrave.use:
+    description: Get a grave on death and list your graves.
+    default: true
+  boundgrave.admin:
+    description: Open and break any grave, reload.
+    default: op
+    children:
+      boundgrave.use: true

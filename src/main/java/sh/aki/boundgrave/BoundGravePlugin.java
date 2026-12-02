@@ -1,0 +1,83 @@
+package sh.aki.boundgrave;
+
+import org.bukkit.command.PluginCommand;
+import org.bukkit.plugin.java.JavaPlugin;
+import sh.aki.boundgrave.command.GravesCommand;
+import sh.aki.boundgrave.config.PluginConfig;
+import sh.aki.boundgrave.grave.GraveStore;
+import sh.aki.boundgrave.grave.Graves;
+import sh.aki.boundgrave.i18n.Messages;
+
+import java.io.IOException;
+import java.util.Objects;
+
+public final class BoundGravePlugin extends JavaPlugin {
+
+    private volatile PluginConfig settings;
+    private volatile Messages messages;
+    private Graves graves;
+
+    @Override
+    public void onEnable() {
+        if (!load()) {
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+        graves = new Graves(this, new GraveStore(getDataFolder().toPath().resolve("graves"), getLogger()));
+        try {
+            graves.loadAll();
+        } catch (IOException e) {
+            getLogger().severe("Could not read the graves folder: " + e);
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+        getServer().getPluginManager().registerEvents(graves, this);
+        GravesCommand command = new GravesCommand(this);
+        PluginCommand cmd = Objects.requireNonNull(getCommand("graves"));
+        cmd.setExecutor(command);
+        cmd.setTabCompleter(command);
+        getServer().getScheduler().runTaskTimer(this, graves::tick, 20L, 20L);
+    }
+
+    @Override
+    public void onDisable() {
+        if (graves != null) {
+            graves.hideAll();
+        }
+    }
+
+    /** Reloads config and messages. On failure the previous state is kept. */
+    public boolean load() {
+        try {
+            saveDefaultConfig();
+            reloadConfig();
+            PluginConfig parsed = PluginConfig.parse(getConfig());
+            Messages loaded = Messages.load(parsed.language(), getDataFolder().toPath().resolve("lang"));
+            parsed.warnings().forEach(w -> getLogger().warning("config.yml: " + w));
+            settings = parsed;
+            messages = loaded;
+            return true;
+        } catch (IOException | RuntimeException e) {
+            getLogger().severe("Could not load the configuration: " + e);
+            return settings != null;
+        }
+    }
+
+    public void reload() {
+        graves.hideAll();
+        load();
+        graves.showAll();
+    }
+
+    public PluginConfig settings() {
+        return settings;
+    }
+
+    public Messages messages() {
+        return messages;
+    }
+
+    public Graves graves() {
+        return graves;
+    }
+}
