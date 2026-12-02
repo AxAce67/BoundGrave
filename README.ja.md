@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src=".github/icon.png" width="96" height="96" alt="">
+
 # BoundGrave
 
 プレイヤーが死んだ場所に、アイテムと経験値を残しておく Minecraft サーバー（Paper / Purpur）用のお墓プラグイン

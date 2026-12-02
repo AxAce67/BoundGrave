@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src=".github/icon.png" width="96" height="96" alt="">
+
 # BoundGrave
 
 Graves for Minecraft servers (Paper / Purpur): a player's items and experience wait where they died
