@@ -5,6 +5,12 @@ All notable changes to this project are documented here. Versions follow
 
 ## Unreleased
 
+- Fixed: horse armour, saddles and other animal gear in a grave could be lost when collecting it
+- Fixed: with `on-expire: DROP`, graves in a world that is not loaded were deleted; they now wait for it
+- Fixed: items could come back a second time after a restart when the disk refused to change a grave's file
+- Fixed: `xp: ALL` gave the experience twice to players who keep their level
+- Fixed: spectators could collect graves; a death cancelled by another plugin could still make one
+
 ## 0.1.0 - 2026-12-02
 
 First version.

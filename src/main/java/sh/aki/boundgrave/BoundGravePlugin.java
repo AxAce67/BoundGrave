@@ -55,6 +55,7 @@ public final class BoundGravePlugin extends JavaPlugin {
     public void onDisable() {
         if (graves != null) {
             graves.hideAll();
+            graves.writeAgain();
         }
     }
 

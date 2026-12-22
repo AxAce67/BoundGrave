@@ -5,6 +5,7 @@ import net.kyori.adventure.sound.Sound;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -88,6 +89,8 @@ public final class Graves implements Listener {
     private final BoundGravePlugin plugin;
     private final GraveStore store;
     private final Map<Pos, Grave> byPos = new HashMap<>();
+    /** Grave files the disk refused to change: what each should hold now, or null to delete it. Tried again until done. */
+    private final Map<UUID, GraveRecord> unwritten = new HashMap<>();
 
     public Graves(BoundGravePlugin plugin, GraveStore store) {
         this.plugin = plugin;
@@ -159,7 +162,8 @@ public final class Graves implements Listener {
         return p.getUniqueId().equals(g.record.owner()) || p.hasPermission("boundgrave.admin") || secondsUntilPublic(g) == 0;
     }
 
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    /** Last, so that a plugin that cancels the death or keeps some of the items has had its say. */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onDeath(PlayerDeathEvent event) {
         Player player = event.getPlayer();
         if (event.getKeepInventory()) {
@@ -174,7 +178,8 @@ public final class Graves implements Listener {
         List<ItemStack> items = all.stream().filter(i -> !ignored(i)).toList();
         int xp = switch (config().xp()) {
             case DROPPED -> event.getDroppedExp();
-            case ALL -> Experience.total(player.getLevel(), player.getExp());
+            // Someone who keeps their level must not get it from the grave as well.
+            case ALL -> event.getKeepLevel() ? event.getDroppedExp() : Experience.total(player.getLevel(), player.getExp());
             case NONE -> 0;
         };
         if (items.isEmpty() && xp == 0) {
@@ -328,7 +333,9 @@ public final class Graves implements Listener {
         List<ItemStack> leftovers = new ArrayList<>();
         for (ItemStack item : g.items) {
             EquipmentSlot slot = item.getType().getEquipmentSlot();
-            if (slot != EquipmentSlot.HAND && slot != EquipmentSlot.OFF_HAND && isEmpty(inv.getItem(slot))) {
+            // Players have no other slots to wear things in: horse armour and saddles name one too.
+            boolean worn = slot == EquipmentSlot.HEAD || slot == EquipmentSlot.CHEST || slot == EquipmentSlot.LEGS || slot == EquipmentSlot.FEET;
+            if (worn && item.getAmount() == 1 && isEmpty(inv.getItem(slot))) {
                 inv.setItem(slot, item);
                 continue;
             }
@@ -360,16 +367,37 @@ public final class Graves implements Listener {
         GraveRecord r = g.record;
         GraveRecord updated = new GraveRecord(r.id(), r.owner(), r.ownerName(), r.world(), r.x(), r.y(), r.z(),
                 r.createdAt(), 0, items.stream().map(ItemStack::serializeAsBytes).toList());
-        try {
-            store.save(updated);
-        } catch (IOException e) {
-            plugin.getLogger().severe("Could not update grave file " + r.id() + ": " + e);
-        }
+        write(r.id(), updated);
         g.record = updated;
         g.items.clear();
         g.items.addAll(items);
         if (g.display != null && g.display.isValid()) {
             g.display.text(displayText(g));
+        }
+    }
+
+    /** Changes a grave's file ({@code null} deletes it). Left as it is, the items would be there twice after a restart. */
+    private void write(UUID id, GraveRecord now) {
+        boolean first = !unwritten.containsKey(id);
+        try {
+            if (now == null) {
+                store.delete(id);
+            } else {
+                store.save(now);
+            }
+            unwritten.remove(id);
+        } catch (IOException e) {
+            unwritten.put(id, now);
+            if (first) {
+                plugin.getLogger().severe("Could not change grave file " + id + ": " + e + " (trying again until it works)");
+            }
+        }
+    }
+
+    /** Tries the grave files again that could not be changed. */
+    public void writeAgain() {
+        for (UUID id : List.copyOf(unwritten.keySet())) {
+            write(id, unwritten.get(id));
         }
     }
 
@@ -394,7 +422,10 @@ public final class Graves implements Listener {
 
     private void expire(Grave g) {
         World w = Bukkit.getWorld(g.record.world());
-        if (config().onExpire() == PluginConfig.ExpireAction.DROP && w != null) {
+        if (config().onExpire() == PluginConfig.ExpireAction.DROP) {
+            if (w == null) {
+                return; // its world is not loaded: the items wait until they can be dropped there
+            }
             w.getChunkAt(g.record.x() >> 4, g.record.z() >> 4).load();
             dropAll(g);
         } else {
@@ -405,11 +436,7 @@ public final class Graves implements Listener {
     private void remove(Grave g) {
         byPos.remove(g.pos());
         plugin.compasses().forget(g.record.id());
-        try {
-            store.delete(g.record.id());
-        } catch (IOException e) {
-            plugin.getLogger().severe("Could not delete grave file " + g.record.id() + ": " + e);
-        }
+        write(g.record.id(), null);
         if (g.display != null) {
             g.display.remove();
         }
@@ -424,6 +451,7 @@ public final class Graves implements Listener {
 
     /** Called every second. */
     public void tick() {
+        writeAgain();
         for (Grave g : List.copyOf(byPos.values())) {
             if (secondsLeft(g) == 0) {
                 expire(g);
@@ -501,6 +529,9 @@ public final class Graves implements Listener {
         }
         event.setCancelled(true);
         Player player = event.getPlayer();
+        if (player.getGameMode() == GameMode.SPECTATOR) {
+            return;
+        }
         if (mayOpen(player, g)) {
             if (player.isSneaking()) {
                 plugin.preview().open(player, g);
