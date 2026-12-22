@@ -4,45 +4,38 @@
 
 # BoundGrave
 
-Graves for Minecraft servers (Paper / Purpur): a player's items and experience wait where they died
+A grave keeps your items and experience where you died (Minecraft, Paper / Purpur)
 
-[![build](https://img.shields.io/github/actions/workflow/status/AxAce67/BoundGrave/ci.yml?branch=main&label=build)](https://github.com/AxAce67/BoundGrave/actions/workflows/ci.yml) [![license](https://img.shields.io/github/license/AxAce67/BoundGrave)](LICENSE)<br>
+[![build](https://img.shields.io/github/actions/workflow/status/AxAce67/BoundGrave/ci.yml?branch=main&label=build)](https://github.com/AxAce67/BoundGrave/actions/workflows/ci.yml) [![release](https://img.shields.io/github/v/release/AxAce67/BoundGrave?include_prereleases&label=release)](https://github.com/AxAce67/BoundGrave/releases) [![license](https://img.shields.io/github/license/AxAce67/BoundGrave)](LICENSE)<br>
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.20.6%E2%80%9326.3-62B47A) ![server](https://img.shields.io/badge/server-Paper%20%7C%20Purpur-1E88E5) ![Java](https://img.shields.io/badge/Java-21%2B-E76F00)
 
 **English** | [日本語](README.ja.md)
 
 </div>
 
-When a player dies, their head is placed where they died with a hologram above it, and the items and
-experience go into it instead of scattering on the ground.
+Download: [CraftShelf](https://shelf.aki.sh/en/p/boundgrave) · [GitHub Releases](https://github.com/AxAce67/BoundGrave/releases)
 
-- **Right click** the grave to get everything back. Armour goes straight onto empty armour slots, and what
-  does not fit into the inventory stays in the grave.
-- **Sneak and right click** to look inside without taking anything.
-- **Break** it to drop everything on the spot.
-- Only the owner can open it at first; after `public-after` anyone can.
-- Safe from explosions, pistons, flowing water and lava, and mobs.
-- Placed on a free spot: out of lava and water, beside a wall, or on solid ground after falling into the void.
-  Spots where the player could not build (WorldGuard, GriefPrevention and other protection plugins) are
-  avoided when there is another one nearby.
-- Items you choose never go into graves. The grave block can be any block instead of the head.
-- A **death log** for admins: `/graves deaths <player>` shows what they had, `/graves restore` gives it back.
-- Expires after `expire-after`: the items drop where the grave was, or are deleted.
-- A **grave compass** after respawning points to the grave; right click it for coordinates, distance and time
-  left. It disappears when the grave is gone.
-- Optional `/graves tp` to your grave for a few experience levels (off by default; admins can always).
-- Kept across restarts. `/graves` lists your graves with coordinates and time left.
-- Graves can be turned off in chosen worlds.
-- With [BoundPack](https://github.com/AxAce67/BoundPack) and `on-death: drop`, the backpack contents go into the
-  grave too.
-- English and Japanese, per player
+When a player dies, a grave with their head appears on the spot. Their items and experience go into it instead of scattering on the ground.
 
-## Requirements
+## Features
 
-- Paper 1.20.6 – 26.x, or a fork such as Purpur. Spigot and Folia are not supported.
-- Java 21 or newer
+- Right-click the grave to get everything back. Armour goes on if the slot is free, and what does not fit stays in the grave
+- Sneak and right-click to look inside without taking anything. Break it to drop everything there
+- For the first 15 minutes only the owner can open it, then anyone can. After 30 minutes it expires and the items drop. Both times can be changed
+- Explosions, pistons, water, lava and mobs do not break it, and it is still there after a restart
+- If you die in lava, water or the void, the grave goes to a free spot nearby. Places where the player could not build, for example because of WorldGuard, are avoided if possible
+- After respawning you get a compass that points to the grave. `/graves tp` can take you there for experience levels (off by default)
+- Admins can see what a player had when they died, and give it back
+- With [BoundPack](https://github.com/AxAce67/BoundPack) set to `on-death: drop`, the backpack goes into the grave too
 
-## Commands
+## Getting started
+
+1. Put the jar in `plugins/` and start the server. From now on, a grave appears when someone dies.
+2. Change the times and other settings in `plugins/BoundGrave/config.yml`, then run `/graves reload`.
+
+In worlds with keepInventory nothing is dropped, so there are no graves.
+
+## Commands and permissions
 
 | Command | Permission | |
 |---|---|---|
@@ -59,54 +52,45 @@ experience go into it instead of scattering on the ground.
 
 ## Configuration
 
-```yaml
-language: auto            # auto (each player's game language), en, ja
+These are in `plugins/BoundGrave/config.yml`, with comments. Times are written as `45s`, `30m`, `2h`, `1d` or `never`.
 
-grave:
-  expire-after: 30m       # 45s, 30m, 2h, 1d or never
-  on-expire: drop         # drop, or delete
-  public-after: 15m       # never: only the owner (and admins)
-  max-per-player: 5       # the oldest grave expires early beyond this; 0 = no limit
-  xp: dropped             # dropped (what Minecraft would drop), all, or none
-  search-radius: 5
-  death-message: true
-  keep-leftovers: true    # false: what does not fit is dropped at the feet
-  disabled-worlds: []
-  ignored-items: []       # e.g. [TOTEM_OF_UNDYING]
-  respect-protection: true
-  block: PLAYER_HEAD      # or any other block
-  hologram:
-    enabled: true
-    lines:                # {player} {items} {xp} {time}
-      - "<gold>{player}"
-      - "<gray>{items} items · {xp} XP"
-      - "<yellow>{time}"
+| Option | Default | |
+|---|---|---|
+| `language` | `auto` | Language of the messages. `auto` is the language of each player's game |
+| `grave.expire-after` | `30m` | How long a grave lasts |
+| `grave.on-expire` | `drop` | What happens then: `drop` the items or `delete` them |
+| `grave.public-after` | `15m` | When anyone can open it. With `never`, only the owner and admins can |
+| `grave.max-per-player` | `5` | Graves per player. Beyond this the oldest expires early. `0` for no limit |
+| `grave.xp` | `dropped` | Experience in the grave: what Minecraft would drop (`dropped`), `all` or `none` |
+| `grave.search-radius` | `5` | How far to look for a free spot, in blocks |
+| `grave.death-message` | `true` | Tell the player where the grave is |
+| `grave.keep-leftovers` | `true` | Keep what does not fit in the grave. With `false` it drops at the feet |
+| `grave.disabled-worlds` | none | Worlds without graves |
+| `grave.ignored-items` | none | Items that never go into a grave, e.g. `[TOTEM_OF_UNDYING]` |
+| `grave.respect-protection` | `true` | Avoid places where the player could not build |
+| `grave.block` | `PLAYER_HEAD` | The grave block |
+| `grave.hologram` | on | The text above it, with `{player}`, `{items}`, `{xp}` and `{time}` |
+| `death-log.keep` | `10` | Deaths remembered per player. `0` for none |
+| `compass.enabled`, `compass.on-respawn` | `true` | Whether there is a compass, and whether players get it on respawning |
+| `teleport.enabled` | `false` | Let everyone use `/graves tp`. Admins always can |
+| `teleport.cost-levels` | `5` | Levels that `/graves tp` costs |
 
-death-log:
-  keep: 10                # deaths per player, 0 = off
-
-compass:
-  enabled: true
-  on-respawn: true
-
-teleport:
-  enabled: false
-  cost-levels: 5
-```
-
-With `keepInventory` nothing is put into a grave. To change messages, create
-`plugins/BoundGrave/lang/messages_en.properties` (or `messages_ja`) with only the keys you want to change.
+To change messages, create `plugins/BoundGrave/lang/messages_en.properties` with only the ones you want to change.
 
 ## How items stay safe
 
-- The grave is written to `plugins/BoundGrave/graves/` before the items are taken from the death drops. If
-  that fails, the items drop normally.
-- Right after the death the player's emptied inventory is saved, and when a grave is collected the player is
-  saved before the grave file is deleted, so a crash cannot leave the items in both places or in neither.
-- If the world was not saved after a grave was made, the head is put back when its chunk loads.
+- The grave is saved to `plugins/BoundGrave/graves/` before the items are taken from the drops. If that fails, they drop as usual.
+- Right after the death the emptied inventory is saved. When a grave is collected, the player is saved before the grave file is
+  deleted. So a crash in between neither duplicates the items nor loses them.
+- If the world was not saved after the grave was made, the head is put back when that place loads.
 
-CI runs bots on real servers for every change: creation, protection, collecting, breaking, restarts, public
-access, expiry, and BoundPack contents.
+Every change to the code is tried on real servers with bots: making graves, protection, collecting, restarts, expiry and more.
+
+## Requirements
+
+- Paper 1.20.6 to 26.3, or a fork such as Purpur. It does not run on Spigot or Folia
+- Java 21 or newer
+- Messages are in English and Japanese, in the language of each player's game
 
 ## Building
 

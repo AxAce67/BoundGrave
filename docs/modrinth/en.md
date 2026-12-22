@@ -1,0 +1,39 @@
+When a player dies, a grave with their head appears on the spot. Their items and experience go into it instead of scattering on the ground.
+
+## Features
+
+- Right-click the grave to get everything back. Armour goes on if the slot is free, and what does not fit stays in the grave
+- Sneak and right-click to look inside without taking anything. Break it to drop everything there
+- For the first 15 minutes only the owner can open it, then anyone can. After 30 minutes it expires and the items drop. Both times can be changed
+- Explosions, pistons, water, lava and mobs do not break it, and it is still there after a restart
+- If you die in lava, water or the void, the grave goes to a free spot nearby. Places where the player could not build, for example because of WorldGuard, are avoided if possible
+- After respawning you get a compass that points to the grave. `/graves tp` can take you there for experience levels (off by default)
+- Admins can see what a player had when they died, and give it back
+- With [BoundPack](https://github.com/AxAce67/BoundPack) set to `on-death: drop`, the backpack goes into the grave too
+
+## Getting started
+
+1. Put the jar in `plugins/` and start the server. From now on, a grave appears when someone dies.
+2. Change the times and other settings in `plugins/BoundGrave/config.yml`, then run `/graves reload`.
+
+In worlds with keepInventory nothing is dropped, so there are no graves.
+
+## Commands
+
+| Command | |
+|---|---|
+| `/graves` | Where your graves are, and the time left |
+| `/graves compass [number]` | Get a compass to a grave |
+| `/graves tp [number]` | Go to your grave (if turned on in the settings) |
+| `/graves deaths <player>` | See what someone had when they died (admins) |
+| `/graves restore <player> <number>` | Give those items back (admins) |
+
+The other commands, the permissions and the settings are in the [README](https://github.com/AxAce67/BoundGrave#readme).
+
+## Requirements
+
+- Paper 1.20.6 to 26.3, or a fork such as Purpur. It does not run on Spigot or Folia
+- Java 21 or newer
+- Messages are in English and Japanese, in the language of each player's game
+
+This is a beta. If something is wrong, please report it on [GitHub](https://github.com/AxAce67/BoundGrave/issues).
