@@ -3,6 +3,7 @@ package sh.aki.boundgrave;
 import org.bukkit.Material;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
+import sh.aki.boundgrave.bstats.Metrics;
 import sh.aki.boundgrave.command.GravesCommand;
 import sh.aki.boundgrave.config.PluginConfig;
 import sh.aki.boundgrave.grave.Compasses;
@@ -49,6 +50,7 @@ public final class BoundGravePlugin extends JavaPlugin {
         cmd.setExecutor(command);
         cmd.setTabCompleter(command);
         getServer().getScheduler().runTaskTimer(this, graves::tick, 20L, 20L);
+        new Metrics(this, 36197);
     }
 
     @Override
