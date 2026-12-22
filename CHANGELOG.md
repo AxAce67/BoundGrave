@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Versions follow
 
 ## Unreleased
 
+## 0.1.1 - 2026-12-23
+
 - Sends anonymous usage statistics to bStats; turn it off in `plugins/bStats/config.yml`
 - Fixed: horse armour, saddles and other animal gear in a grave could be lost when collecting it
 - Fixed: with `on-expire: DROP`, graves in a world that is not loaded were deleted; they now wait for it
