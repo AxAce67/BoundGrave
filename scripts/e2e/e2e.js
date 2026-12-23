@@ -233,8 +233,9 @@ function setConfig(pairs) {
     }
     bot.setControlState('sneak', false); await sleep(300);
     const still = await graveOf('Tester');
-    check('sneak + right click shows the contents only', previewOk && !!still && still.items === 6
-      && (await itemsHeld('Tester', 'quartz')) === 0, still ? `(${still.items} still in the grave)` : '');
+    const heldQuartz = await itemsHeld('Tester', 'quartz');
+    check('sneak + right click shows the contents only', previewOk && !!still && still.items === 6 && heldQuartz === 0,
+      `(grave ${g ? g.items : 'none'} -> ${still ? still.items : 'none'}, block ${block && block.name}, menu ${pw ? 'opened' : 'missing'}, ${heldQuartz} held)`);
     await bot.activateBlock(block).catch(() => {}); await sleep(1000);
 
     // 13. ignored items drop as usual; 14. the death log can be given back by an admin
