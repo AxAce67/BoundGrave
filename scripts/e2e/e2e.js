@@ -48,6 +48,13 @@ async function graveOf(name) {
   const m = all[all.length - 1];
   return m ? { x: +m[2], y: +m[3], z: +m[4], items: +m[5] } : null;
 }
+// From 1.21.2 to 1.21.5 the game says it is sneaking with entity_action too, which the bot library leaves out.
+function sneak(bot, on) {
+  bot.setControlState('sneak', on);
+  if (/^1\.21\.[2-5]$/.test(version)) {
+    bot._client.write('entity_action', { entityId: bot.entity.id, actionId: on ? 'start_sneaking' : 'stop_sneaking', jumpBoost: 0 });
+  }
+}
 async function itemsHeld(name, item) {
   const m = await ask(`clear ${name} minecraft:${item} 0`, /Found (\d+) matching/);
   return m ? +m[1] : 0;
@@ -233,7 +240,7 @@ function setConfig(pairs) {
     cmd('clear Tester'); cmd('kill @e[type=item]'); cmd('give Tester quartz 6'); await sleep(500);
     g = await dieAway(bot, 'Tester');
     block = await goTo(bot, 'Tester', g);
-    bot.setControlState('sneak', true); await sleep(500);
+    sneak(bot, true); await sleep(500);
     const shown = new Promise((res) => bot.once('windowOpen', res));
     await bot.activateBlock(block).catch(() => {});
     const pw = await Promise.race([shown, sleep(4000).then(() => null)]);
@@ -245,7 +252,7 @@ function setConfig(pairs) {
       previewOk = slot >= 0;
       bot.closeWindow(pw); await sleep(400);
     }
-    bot.setControlState('sneak', false); await sleep(300);
+    sneak(bot, false); await sleep(300);
     const still = await graveOf('Tester');
     const heldQuartz = await itemsHeld('Tester', 'quartz');
     check('sneak + right click shows the contents only', previewOk && !!still && still.items === 6 && heldQuartz === 0,
