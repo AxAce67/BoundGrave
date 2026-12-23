@@ -26,6 +26,8 @@ async function waitLog(re, timeout = 20000) {
   throw new Error('timeout waiting for ' + re);
 }
 const cmd = (c) => server.stdin.write(c + '\n');
+// The rule for natural spawning has another name from 1.21.11 on; the server ignores the one it does not know.
+const calm = () => { cmd('gamerule doMobSpawning false'); cmd('gamerule spawn_mobs false'); cmd('kill @e[type=!player,type=!item,type=!text_display]'); };
 const plain = () => log.replace(/\x1b\[[0-9;]*m/g, '');
 async function ask(c, re, wait = 1000) { log = ''; cmd(c); await sleep(wait); return re.exec(plain()); }
 const passed = async (c) => !!(await ask(c, /Test passed/));
@@ -74,7 +76,7 @@ function setConfig(pairs) {
 
 (async () => {
   try {
-    await startServer();
+    await startServer(); calm();
     cmd('gamerule keepInventory false'); cmd('gamerule doImmediateRespawn true');
     let bot = await join('Tester');
     const other = await join('Other');
@@ -207,9 +209,11 @@ function setConfig(pairs) {
     check('admins can teleport to a grave', Math.abs(p.x - (g.x + 0.5)) < 2 && Math.abs(p.z - (g.z + 0.5)) < 2,
       `(at ${Math.floor(p.x)} ${Math.floor(p.z)})`);
     cmd(`tp Other ${g.x + 40} ${g.y + 5} ${g.z}`); await sleep(1000);
-    other2.chat('/graves tp Tester'); await sleep(1500);
+    const told = []; other2.on('messagestr', (m) => told.push(m));
+    other2.chat('/graves tp'); await sleep(1000); other2.chat('/graves tp Tester'); await sleep(1500);
     p = other2.entity.position;
-    check('players cannot teleport while it is disabled', Math.abs(p.x - (g.x + 40.5)) < 2);
+    check('players cannot teleport while it is disabled', Math.abs(p.x - (g.x + 40.5)) < 2 && Math.abs(p.z - (g.z + 0.5)) < 2,
+      `(at ${p.x.toFixed(1)} ${p.y.toFixed(1)} ${p.z.toFixed(1)}, grave at ${g.x} ${g.y} ${g.z}, told: ${told.join(' | ')})`);
 
     // 11. no graves in disabled worlds
     const cf = path.join(dir, 'plugins/BoundGrave/config.yml');
