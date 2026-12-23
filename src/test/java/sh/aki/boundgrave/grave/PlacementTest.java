@@ -45,6 +45,16 @@ class PlacementTest {
     }
 
     @Test
+    void surfaceOfDeepWater() {
+        Fake w = new Fake();
+        for (int y = 20; y < 63; y++) {
+            w.set(0, y, 0, Placement.Kind.LIQUID);
+        }
+        w.set(0, 63, 0, Placement.Kind.FREE);
+        assertEquals(Optional.of(new Placement.Spot(0, 63, 0)), find(w, 0, 20, 0));
+    }
+
+    @Test
     void sidewaysWhenBuriedAndPreferGround() {
         Fake w = new Fake();
         for (int y = 64; y <= 80; y++) {

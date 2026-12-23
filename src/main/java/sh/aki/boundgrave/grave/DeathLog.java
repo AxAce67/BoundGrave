@@ -45,7 +45,7 @@ public final class DeathLog {
             for (int i = 0; i < files.size() - keep; i++) {
                 Files.deleteIfExists(files.get(i));
             }
-        } catch (IOException e) {
+        } catch (IOException | IllegalArgumentException e) {
             log.warning("Could not write the death log of " + player.getName() + ": " + e);
         }
     }

@@ -33,6 +33,10 @@ public final class Compasses implements Listener {
         this.key = new NamespacedKey(plugin, "grave_compass");
     }
 
+    public boolean isCompass(ItemStack item) {
+        return graveOf(item) != null;
+    }
+
     private UUID graveOf(ItemStack item) {
         if (item == null || item.getType() != Material.COMPASS || !item.hasItemMeta()) {
             return null;
@@ -76,7 +80,8 @@ public final class Compasses implements Listener {
     @EventHandler
     public void onRespawn(PlayerRespawnEvent event) {
         Player player = event.getPlayer();
-        if (!plugin.settings().compass().enabled() || !plugin.settings().compass().onRespawn()) {
+        if (event.getRespawnReason() != PlayerRespawnEvent.RespawnReason.DEATH // not when leaving the End
+                || !plugin.settings().compass().enabled() || !plugin.settings().compass().onRespawn()) {
             return;
         }
         plugin.getServer().getScheduler().runTask(plugin, () -> {

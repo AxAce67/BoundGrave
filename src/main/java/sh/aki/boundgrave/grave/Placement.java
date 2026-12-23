@@ -31,6 +31,14 @@ public final class Placement {
                 return Optional.of(new Spot(x, start + dy, z));
             }
         }
+        // Deep water: the surface, however far, instead of no grave at all.
+        int up = start;
+        while (up < maxY && w.at(x, up, z) == Kind.LIQUID) {
+            up++;
+        }
+        if (up > start && up < maxY && w.at(x, up, z) == Kind.FREE) {
+            return Optional.of(new Spot(x, up, z));
+        }
         for (int r = 1; r <= radius; r++) {
             Spot best = null;
             int bestScore = Integer.MAX_VALUE;

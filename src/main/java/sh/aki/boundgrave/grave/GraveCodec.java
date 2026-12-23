@@ -14,12 +14,15 @@ import java.util.UUID;
 public final class GraveCodec {
 
     static final int FORMAT = 1;
-    private static final int MAX_ITEMS = 1024;
+    private static final int MAX_ITEMS = 65535;
 
     private GraveCodec() {
     }
 
     public static byte[] encode(GraveRecord g) {
+        if (g.items().size() > MAX_ITEMS) {
+            throw new IllegalArgumentException("too many items: " + g.items().size());
+        }
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (DataOutputStream out = new DataOutputStream(bytes)) {
             out.writeByte(FORMAT);

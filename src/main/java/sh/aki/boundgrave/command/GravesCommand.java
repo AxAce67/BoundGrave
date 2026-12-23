@@ -4,6 +4,8 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
@@ -115,7 +117,8 @@ public final class GravesCommand implements TabExecutor {
             m.send(player, "tp.disabled");
             return;
         }
-        Graves.Grave g = pick(sender, plugin.graves().ofName(target), number, target);
+        Graves.Grave g = pick(sender, target.equals(player.getName())
+                ? plugin.graves().of(player.getUniqueId()) : plugin.graves().ofName(target), number, target);
         if (g == null) {
             return;
         }
@@ -129,12 +132,35 @@ public final class GravesCommand implements TabExecutor {
             m.send(player, "tp.no-world");
             return;
         }
+        at = standBy(at);
         at.setYaw(player.getLocation().getYaw());
         at.setPitch(player.getLocation().getPitch());
-        if (player.teleport(at.add(0, 1, 0))) {
+        if (player.teleport(at)) {
             player.setLevel(player.getLevel() - cost);
             m.send(player, "tp.done", cost);
         }
+    }
+
+    /** On top of the grave, or beside it when a ceiling is in the way. */
+    private static Location standBy(Location grave) {
+        Location top = grave.clone().add(0, 1, 0);
+        if (fits(top)) {
+            return top;
+        }
+        for (int dy = 0; dy >= -1; dy--) {
+            for (int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}}) {
+                Location side = grave.clone().add(d[0], dy, d[1]);
+                if (fits(side) && side.clone().subtract(0, 1, 0).getBlock().isSolid()) {
+                    return side;
+                }
+            }
+        }
+        return top;
+    }
+
+    private static boolean fits(Location feet) {
+        Block b = feet.getBlock();
+        return b.isPassable() && !b.isLiquid() && b.getRelative(BlockFace.UP).isPassable();
     }
 
     private UUID uuidOf(String name) {
@@ -198,19 +224,17 @@ public final class GravesCommand implements TabExecutor {
             return;
         }
         GraveRecord r = log.get(n - 1);
-        int given = 0;
+        List<ItemStack> items;
         try {
-            for (byte[] bytes : r.items()) {
-                ItemStack item = ItemStack.deserializeBytes(bytes);
-                given += item.getAmount();
-                target.getInventory().addItem(item).values()
-                        .forEach(rest -> target.getWorld().dropItemNaturally(target.getLocation(), rest));
-            }
+            items = r.items().stream().map(ItemStack::deserializeBytes).toList(); // all of them, before any is given
         } catch (RuntimeException e) {
             m.send(sender, "restore.failed");
             plugin.getLogger().warning("Could not restore a death of " + target.getName() + ": " + e);
             return;
         }
+        int given = items.stream().mapToInt(ItemStack::getAmount).sum();
+        items.forEach(item -> target.getInventory().addItem(item).values()
+                .forEach(rest -> target.getWorld().dropItemNaturally(target.getLocation(), rest)));
         if (r.xp() > 0) {
             target.giveExp(r.xp());
         }

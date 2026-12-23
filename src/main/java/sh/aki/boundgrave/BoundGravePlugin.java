@@ -14,6 +14,7 @@ import sh.aki.boundgrave.grave.Preview;
 import sh.aki.boundgrave.i18n.Messages;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.Objects;
 
 public final class BoundGravePlugin extends JavaPlugin {
@@ -40,6 +41,9 @@ public final class BoundGravePlugin extends JavaPlugin {
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
+        Path running = getDataFolder().toPath().resolve("graves").resolve("running");
+        graves.addStoppedTime(running);
+        getServer().getScheduler().runTaskTimer(this, () -> graves.touch(running), 1L, 1200L);
         compasses = new Compasses(this);
         preview = new Preview(this);
         getServer().getPluginManager().registerEvents(preview, this);
@@ -58,6 +62,7 @@ public final class BoundGravePlugin extends JavaPlugin {
         if (graves != null) {
             graves.hideAll();
             graves.writeAgain();
+            graves.touch(getDataFolder().toPath().resolve("graves").resolve("running"));
         }
     }
 
@@ -90,7 +95,9 @@ public final class BoundGravePlugin extends JavaPlugin {
 
     public void reload() {
         graves.hideAll();
+        Material before = graves.graveBlock();
         load();
+        graves.changeBlocks(before);
         graves.showAll();
     }
 

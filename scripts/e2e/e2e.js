@@ -7,7 +7,7 @@ const path = require('path');
 const mineflayer = require('mineflayer');
 const { Vec3 } = require('vec3');
 const [dir, java, version, withPack] = process.argv.slice(2);
-const PORT = 25640;
+const PORT = Number(process.env.E2E_PORT || 25640);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let server, log = '';
 const results = [];
@@ -90,6 +90,12 @@ function setConfig(pairs) {
     check('nothing dropped on the ground', !stray, stray ? `(${stray[1]} item entities)` : '');
     check('a hologram shows above it', await passed('execute if entity @e[type=text_display]'));
     check('a grave compass is given after respawning', (await itemsHeld('Tester', 'compass')) === 1);
+    const first = await graveOf('Tester');
+    cmd('kill Tester'); await sleep(2500);
+    const still1 = await graveOf('Tester');
+    check('dying again with only the compass makes no new grave', !!first && !!still1 && still1.x === first.x && still1.z === first.z && still1.items === first.items);
+    cmd(`setblock ${g.x} ${g.y} ${g.z} minecraft:air`); await sleep(2500);
+    check('a grave block that was removed comes back', await passed(`execute if block ${g.x} ${g.y} ${g.z} minecraft:player_head`));
 
     // 2. another player cannot open or break it
     let block = await goTo(other, 'Other', g);

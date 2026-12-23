@@ -13,6 +13,7 @@ import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.Skull;
 import org.bukkit.block.data.Rotatable;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.ExperienceOrb;
 import org.bukkit.entity.Player;
@@ -41,7 +42,11 @@ import sh.aki.boundgrave.config.PluginConfig;
 import sh.aki.boundgrave.text.Text;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -89,6 +94,11 @@ public final class Graves implements Listener {
     private final BoundGravePlugin plugin;
     private final GraveStore store;
     private final Map<Pos, Grave> byPos = new HashMap<>();
+    /** What a death put into a grave, until no other plugin can call the death off any more. */
+    private record Fresh(Grave grave, int droppedExp) {
+    }
+
+    private final Map<UUID, Fresh> fresh = new HashMap<>();
     /** Grave files the disk refused to change: what each should hold now, or null to delete it. Tried again until done. */
     private final Map<UUID, GraveRecord> unwritten = new HashMap<>();
 
@@ -169,8 +179,13 @@ public final class Graves implements Listener {
         if (event.getKeepInventory()) {
             return;
         }
+        // A new compass comes after respawning. In a grave, the old one would make a grave of its own at every
+        // death on the way back, and those would push out the real one.
+        event.getDrops().removeIf(plugin.compasses()::isCompass);
         List<ItemStack> all = event.getDrops().stream().filter(i -> i != null && !i.getType().isAir()).toList();
-        plugin.deathLog().record(player, all, event.getDroppedExp(), config().deathLogKeep());
+        int logged = config().xp() == PluginConfig.XpMode.ALL && !event.getKeepLevel()
+                ? Experience.total(player.getLevel(), player.getExp()) : event.getDroppedExp();
+        plugin.deathLog().record(player, all, logged, config().deathLogKeep());
         if (!player.hasPermission("boundgrave.use")
                 || config().disabledWorlds().contains(player.getWorld().getName().toLowerCase(Locale.ROOT))) {
             return;
@@ -196,18 +211,40 @@ public final class Graves implements Listener {
                 items.stream().map(ItemStack::serializeAsBytes).toList());
         try {
             store.save(record);
-        } catch (IOException e) {
+        } catch (IOException | IllegalArgumentException e) {
             plugin.getLogger().severe("Could not save a grave for " + player.getName() + ": " + e + " (items dropped normally)");
             return;
         }
         Grave g = new Grave(record, new ArrayList<>(items.stream().map(ItemStack::clone).toList()));
         event.getDrops().removeIf(i -> i != null && !i.getType().isAir() && !ignored(i));
+        fresh.put(player.getUniqueId(), new Fresh(g, event.getDroppedExp()));
         if (config().xp() != PluginConfig.XpMode.NONE) {
             event.setDroppedExp(0);
         }
         byPos.put(g.pos(), g);
         placeHead(g, block, player.getLocation().getYaw());
         showDisplay(g, block.getWorld());
+    }
+
+    /** A plugin that ran after the grave was made may have called the death off or kept the inventory. */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void afterDeath(PlayerDeathEvent event) {
+        Player player = event.getPlayer();
+        Fresh f = fresh.remove(player.getUniqueId());
+        if (f == null) {
+            return;
+        }
+        if (event.isCancelled() || event.getKeepInventory()) {
+            remove(f.grave());
+            if (!event.isCancelled()) {
+                event.setDroppedExp(f.droppedExp());
+                // What the player does not carry came from elsewhere, for example a backpack: it drops after all.
+                List<ItemStack> carried = new ArrayList<>(Arrays.asList(player.getInventory().getContents()));
+                f.grave().items.stream().filter(item -> !carried.remove(item)).forEach(event.getDrops()::add);
+            }
+            return;
+        }
+        GraveRecord at = f.grave().record;
         trimOldGraves(player.getUniqueId());
         // The death is now in the grave file; save the emptied inventory too, so a crash cannot restore both.
         plugin.getServer().getScheduler().runTask(plugin, () -> {
@@ -216,8 +253,7 @@ public final class Graves implements Listener {
             }
         });
         if (config().deathMessage()) {
-            plugin.messages().send(player, "grave.created", block.getX(), block.getY(), block.getZ(),
-                    block.getWorld().getName());
+            plugin.messages().send(player, "grave.created", at.x(), at.y(), at.z(), player.getWorld().getName());
         }
     }
 
@@ -276,13 +312,13 @@ public final class Graves implements Listener {
         if (byPos.containsKey(Pos.of(b))) {
             return Placement.Kind.SOLID;
         }
-        if (b.isLiquid()) {
+        if (b.isLiquid() || b.getType() == Material.SEAGRASS || b.getType() == Material.TALL_SEAGRASS) {
             return Placement.Kind.LIQUID;
         }
         return b.isEmpty() || b.isReplaceable() ? Placement.Kind.FREE : Placement.Kind.SOLID;
     }
 
-    private Material graveBlock() {
+    public Material graveBlock() {
         Material m = Material.matchMaterial(config().block());
         return m == null ? Material.PLAYER_HEAD : m;
     }
@@ -333,9 +369,7 @@ public final class Graves implements Listener {
         List<ItemStack> leftovers = new ArrayList<>();
         for (ItemStack item : g.items) {
             EquipmentSlot slot = item.getType().getEquipmentSlot();
-            // Players have no other slots to wear things in: horse armour and saddles name one too.
-            boolean worn = slot == EquipmentSlot.HEAD || slot == EquipmentSlot.CHEST || slot == EquipmentSlot.LEGS || slot == EquipmentSlot.FEET;
-            if (worn && item.getAmount() == 1 && isEmpty(inv.getItem(slot))) {
+            if (wearable(item, slot) && item.getAmount() == 1 && isEmpty(inv.getItem(slot))) {
                 inv.setItem(slot, item);
                 continue;
             }
@@ -361,6 +395,19 @@ public final class Graves implements Listener {
                     leftovers.stream().mapToInt(ItemStack::getAmount).sum());
         }
         player.playSound(Sound.sound(Key.key("entity.item.pickup"), Sound.Source.PLAYER, 1f, 0.8f));
+    }
+
+    /** Armour that may be put on without asking: no pumpkins or heads, and nothing that cannot be taken off again. */
+    private static boolean wearable(ItemStack item, EquipmentSlot slot) {
+        String name = item.getType().name();
+        // Players have no other slots to wear things in: horse armour and saddles name one too.
+        return switch (slot) {
+            case HEAD -> name.endsWith("_HELMET");
+            case CHEST -> name.endsWith("_CHESTPLATE") || name.equals("ELYTRA");
+            case LEGS -> name.endsWith("_LEGGINGS");
+            case FEET -> name.endsWith("_BOOTS");
+            default -> false;
+        } && !item.containsEnchantment(Enchantment.BINDING_CURSE);
     }
 
     private void keepOnly(Grave g, List<ItemStack> items) {
@@ -455,7 +502,14 @@ public final class Graves implements Listener {
         for (Grave g : List.copyOf(byPos.values())) {
             if (secondsLeft(g) == 0) {
                 expire(g);
-            } else if (g.display != null && g.display.isValid()) {
+                continue;
+            }
+            World w = Bukkit.getWorld(g.record.world());
+            if (w != null && w.isChunkLoaded(g.record.x() >> 4, g.record.z() >> 4)
+                    && w.getChunkAt(g.record.x() >> 4, g.record.z() >> 4).isEntitiesLoaded()) {
+                restore(g, w); // the End's platform, fire, commands and more can take the block away
+            }
+            if (g.display != null && g.display.isValid()) {
                 g.display.text(displayText(g));
             }
         }
@@ -491,6 +545,53 @@ public final class Graves implements Listener {
         return text;
     }
 
+    /** The grave block was changed in the config: graves there already get the new one. */
+    public void changeBlocks(Material before) {
+        if (before == graveBlock()) {
+            return;
+        }
+        for (Grave g : byPos.values()) {
+            World w = Bukkit.getWorld(g.record.world());
+            if (w != null) {
+                Block b = w.getBlockAt(g.record.x(), g.record.y(), g.record.z());
+                if (b.getType() == before) {
+                    placeHead(g, b, 0);
+                }
+            }
+        }
+    }
+
+    /**
+     * Time the server was stopped does not count for a grave: nobody could fetch it then. Tells the time it was
+     * last running from the file {@code running}, which is touched every minute.
+     */
+    public void addStoppedTime(Path running) {
+        long stopped;
+        try {
+            stopped = System.currentTimeMillis() - Files.getLastModifiedTime(running).toMillis();
+        } catch (IOException e) {
+            return; // the first start with this version
+        }
+        if (stopped < 60_000) {
+            return;
+        }
+        for (Grave g : byPos.values()) {
+            GraveRecord r = g.record;
+            g.record = new GraveRecord(r.id(), r.owner(), r.ownerName(), r.world(), r.x(), r.y(), r.z(),
+                    r.createdAt() + stopped, r.xp(), r.items());
+            write(r.id(), g.record);
+        }
+    }
+
+    public void touch(Path running) {
+        try {
+            Files.write(running, new byte[0]);
+            Files.setLastModifiedTime(running, FileTime.fromMillis(System.currentTimeMillis()));
+        } catch (IOException e) {
+            plugin.getLogger().warning("Could not write " + running + ": " + e);
+        }
+    }
+
     /** The head may be missing if the world was not saved after the grave was made. */
     private void restore(Grave g, World w) {
         Block b = w.getBlockAt(g.record.x(), g.record.y(), g.record.z());
@@ -523,14 +624,14 @@ public final class Graves implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onInteract(PlayerInteractEvent event) {
-        if (event.getAction() != Action.RIGHT_CLICK_BLOCK || event.getHand() != EquipmentSlot.HAND) {
-            return;
-        }
-        Grave g = at(event.getClickedBlock());
+        Grave g = event.getAction() == Action.RIGHT_CLICK_BLOCK ? at(event.getClickedBlock()) : null;
         if (g == null) {
             return;
         }
         event.setCancelled(true);
+        if (event.getHand() != EquipmentSlot.HAND) {
+            return;
+        }
         Player player = event.getPlayer();
         if (player.getGameMode() == GameMode.SPECTATOR) {
             return;

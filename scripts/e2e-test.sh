@@ -66,7 +66,7 @@ for V in "$@"; do
   PACK=""
   if [ -f "${BOUNDPACK_JAR:-}" ]; then cp "$BOUNDPACK_JAR" "$DIR/plugins/"; PACK=pack; fi
   echo "eula=true" >"$DIR/eula.txt"
-  printf 'online-mode=false\nserver-port=25640\nview-distance=3\nsimulation-distance=3\nspawn-protection=0\nallow-flight=true\n' \
+  printf 'online-mode=false\nserver-port=%s\nview-distance=3\nsimulation-distance=3\nspawn-protection=0\nallow-flight=true\n' "${E2E_PORT:-25640}" \
     >"$DIR/server.properties"
   echo "[$V]"
   if node "$ROOT/scripts/e2e/e2e.js" "$DIR" "$JAVA" "$(bot_version "$V")" "$PACK" 2>/dev/null | grep -E '^(PASS|FAIL|ALL PASSED|[0-9]+ FAILED)' \

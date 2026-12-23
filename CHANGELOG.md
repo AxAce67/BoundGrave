@@ -5,6 +5,18 @@ All notable changes to this project are documented here. Versions follow
 
 ## Unreleased
 
+- Time the server is stopped no longer counts for `expire-after` and `public-after`
+- Fixed: dying again on the way back made graves with nothing but the grave compass in them, which pushed out the real grave at `max-per-player`
+- Fixed: a death that another plugin called off late, or for which it kept the inventory, duplicated the items
+- Fixed: a grave whose block was removed, for example on the platform in the End, could not be opened any more. The block and the text come back
+- Fixed: no grave was made when dying deep under water
+- Fixed: collecting a grave put on pumpkins, heads and armour with the curse of binding
+- Fixed: graves with more than 1024 stacks could not be read after a restart
+- Fixed: `/graves tp` could put you inside a block under a low ceiling, or at the grave of someone who used your name before
+- Fixed: `/graves restore` gave a part of the items when one of them could not be read, and too little experience with `xp: all`
+- Fixed: after changing `grave.block`, the old blocks of existing graves stayed in the world
+- Fixed: leaving the End gave a grave compass
+
 ## 0.1.2 - 2026-12-23
 
 - The text above a grave is in the owner's language, also with the default lines of an existing config; new placeholder `{contents}`
