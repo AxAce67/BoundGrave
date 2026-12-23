@@ -3,7 +3,7 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.1.3 - 2026-12-23
 
 - Time the server is stopped no longer counts for `expire-after` and `public-after`
 - Fixed: dying again on the way back made graves with nothing but the grave compass in them, which pushed out the real grave at `max-per-player`
