@@ -157,7 +157,11 @@ function setConfig(pairs) {
     cmd('clear Tester'); cmd('kill @e[type=item]'); cmd('give Tester emerald 3'); await sleep(500);
     g = await dieAway(bot, 'Tester');
     await sleep(14000);
-    check('expired graves drop their items', (await graveOf('Tester')) === null && await passed(dropped('emerald')));
+    // A player who respawned beside it may have picked them up already.
+    const kept = await graveOf('Tester'), lying = await passed(dropped('emerald'));
+    const taken = await itemsHeld('Tester', 'emerald') + await itemsHeld('Other', 'emerald');
+    check('expired graves drop their items', kept === null && (lying || taken === 3),
+      `(grave ${kept ? 'still there' : 'gone'}, ${lying ? 'on the ground' : `${taken} picked up`})`);
     setConfig({ 'public-after': '15m', 'expire-after': '30m' });
     cmd('graves reload'); await sleep(500);
 
