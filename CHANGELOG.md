@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Versions follow
 
 ## Unreleased
 
+- The text above a grave is in the owner's language, also with the default lines of an existing config; new placeholder `{contents}`
+
 ## 0.1.1 - 2026-12-23
 
 - Sends anonymous usage statistics to bStats; turn it off in `plugins/bStats/config.yml`

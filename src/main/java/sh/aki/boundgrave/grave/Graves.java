@@ -475,7 +475,10 @@ public final class Graves implements Listener {
 
     private Component displayText(Grave g) {
         long left = secondsLeft(g);
-        Map<String, String> values = Map.of("player", g.record.ownerName(), "items", Integer.toString(g.itemCount()),
+        Player owner = Bukkit.getPlayer(g.record.owner());
+        String contents = plugin.messages().raw(plugin.messages().languageOf(owner != null ? owner : Bukkit.getConsoleSender()),
+                "grave.contents").replace("{0}", Integer.toString(g.itemCount())).replace("{1}", Integer.toString(g.record.xp()));
+        Map<String, String> values = Map.of("contents", contents, "player", g.record.ownerName(), "items", Integer.toString(g.itemCount()),
                 "xp", Integer.toString(g.record.xp()), "time", left == Durations.NEVER ? "∞" : Durations.format(left));
         Component text = Component.empty();
         List<String> lines = config().hologramLines();

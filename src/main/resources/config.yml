@@ -35,10 +35,10 @@ grave:
   block: PLAYER_HEAD
   hologram:
     enabled: true
-    # Placeholders: {player} {items} {xp} {time}
+    # Placeholders: {player} {items} {xp} {time}, and {contents}: items and XP in words, in the owner's language.
     lines:
       - "<gold>{player}"
-      - "<gray>{items} items · {xp} XP"
+      - "<gray>{contents}"
       - "<yellow>{time}"
 
 # What players had when they died, for admins: /graves deaths <player>, /graves restore <player> <number>.

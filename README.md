@@ -69,7 +69,7 @@ These are in `plugins/BoundGrave/config.yml`, with comments. Times are written a
 | `grave.ignored-items` | none | Items that never go into a grave, e.g. `[TOTEM_OF_UNDYING]` |
 | `grave.respect-protection` | `true` | Avoid places where the player could not build |
 | `grave.block` | `PLAYER_HEAD` | The grave block |
-| `grave.hologram` | on | The text above it, with `{player}`, `{items}`, `{xp}` and `{time}` |
+| `grave.hologram` | on | The text above it, with `{player}`, `{contents}`, `{items}`, `{xp}` and `{time}` |
 | `death-log.keep` | `10` | Deaths remembered per player. `0` for none |
 | `compass.enabled`, `compass.on-respawn` | `true` | Whether there is a compass, and whether players get it on respawning |
 | `teleport.enabled` | `false` | Let everyone use `/graves tp`. Admins always can |

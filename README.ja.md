@@ -69,7 +69,7 @@ keepInventory が有効なワールドでは、アイテムを落とさないの
 | `grave.ignored-items` | なし | お墓に入れないアイテム。例: `[TOTEM_OF_UNDYING]` |
 | `grave.respect-protection` | `true` | 本人が建築できない場所を避ける |
 | `grave.block` | `PLAYER_HEAD` | お墓のブロック |
-| `grave.hologram` | オン | お墓の上の文字。`{player}`、`{items}`、`{xp}`、`{time}` が使える |
+| `grave.hologram` | オン | お墓の上の文字。`{player}`、`{contents}`、`{items}`、`{xp}`、`{time}` が使える |
 | `death-log.keep` | `10` | 1 人あたり何回分の死亡記録を残すか。`0` で記録しない |
 | `compass.enabled`、`compass.on-respawn` | `true` | コンパスを使うか、生き返ったときに渡すか |
 | `teleport.enabled` | `false` | `/graves tp` を全員が使えるようにする。管理者はいつでも使える |

@@ -44,8 +44,10 @@ public record PluginConfig(String language, long expireSeconds, ExpireAction onE
         }
         List<String> lines = c.getStringList("grave.hologram.lines");
         if (lines.isEmpty()) {
-            lines = List.of("<gold>{player}", "<gray>{items} items · {xp} XP", "<yellow>{time}");
+            lines = List.of("<gold>{player}", "<gray>{contents}", "<yellow>{time}");
         }
+        // The default up to 0.1.1, which was English in every language.
+        lines = lines.stream().map(l -> l.equals("<gray>{items} items · {xp} XP") ? "<gray>{contents}" : l).toList();
         int cost = c.getInt("teleport.cost-levels", 5);
         if (cost < 0) {
             warnings.add("teleport.cost-levels must be 0 or more, got " + cost);
