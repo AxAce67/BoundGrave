@@ -17,6 +17,8 @@ Download: [CraftShelf](https://shelf.aki.sh/en/p/boundgrave) · [GitHub Releases
 
 When a player dies, a grave with their head appears on the spot. Their items and experience go into it instead of scattering on the ground.
 
+<img src=".github/images/en/grave.jpg" width="100%" alt="A grave, with what is in it and the time left">
+
 ## Features
 
 - Right-click the grave to get everything back. Armour goes on if the slot is free, and what does not fit stays in the grave
