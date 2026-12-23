@@ -59,9 +59,12 @@ async function itemsHeld(name, item) {
   const m = await ask(`clear ${name} minecraft:${item} 0`, /Found (\d+) matching/);
   return m ? +m[1] : 0;
 }
+// Every death has a place of its own, away from where players come back but still in loaded land: a second
+// grave in one place stands on top of the first, and players beside it pick up what it drops.
+let deaths = 0;
 async function dieAway(bot, name) {
-  const p = bot.entity.position;
-  cmd(`tp ${name} ${Math.floor(p.x) + 6} ${Math.floor(p.y)} ${Math.floor(p.z) + 6}`); await sleep(1000);
+  const n = deaths++;
+  cmd(`tp ${name} ${(n % 6) * 6 - 15} ${Math.floor(bot.entity.position.y)} ${16 + Math.floor(n / 6) * 6}`); await sleep(1000);
   cmd(`kill ${name}`); await sleep(2500);
   return graveOf(name);
 }
@@ -204,7 +207,7 @@ function setConfig(pairs) {
     await bot.activateBlock(block).catch(() => {}); await sleep(1200);
     left = await graveOf('Tester');
     const red = await itemsHeld('Tester', 'redstone');
-    check('they can be collected later', (left === null || left.x !== g.x || left.z !== g.z) && red === 10,
+    check('they can be collected later', (left === null || left.x !== g.x || left.y !== g.y || left.z !== g.z) && red === 10,
       `(redstone ${red}, newest grave ${left ? left.x + ' ' + left.z : 'none'})`);
 
     // 10. /graves tp: admins may, players may not while it is disabled
@@ -265,10 +268,10 @@ function setConfig(pairs) {
     cmd('clear Tester'); cmd('kill @e[type=item]'); cmd('give Tester slime_ball 2'); cmd('give Tester flint 3'); await sleep(500);
     g = await dieAway(bot, 'Tester');
     check('ignored items drop as usual', !!g && g.items === 3 && await passed(dropped('slime_ball')), g ? `(${g.items} in the grave)` : '');
-    const deaths = await ask('graves deaths Tester', /Deaths of Tester \((\d+)\)/);
-    check('deaths are logged', !!deaths && +deaths[1] >= 1, deaths ? `(${deaths[1]} logged)` : '');
+    const logged = await ask('graves deaths Tester', /Deaths of Tester \((\d+)\)/);
+    check('deaths are logged', !!logged && +logged[1] >= 1, logged ? `(${logged[1]} logged)` : '');
     cmd('clear Tester'); await sleep(300);
-    await ask(`graves restore Tester ${deaths ? deaths[1] : 1}`, /Gave/);
+    await ask(`graves restore Tester ${logged ? logged[1] : 1}`, /Gave/);
     check('an admin can give a death back', (await itemsHeld('Tester', 'flint')) === 3 && (await itemsHeld('Tester', 'slime_ball')) === 2);
 
     // 15. another block instead of the head
