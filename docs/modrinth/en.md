@@ -1,9 +1,21 @@
 When a player dies, a grave with their head appears on the spot. Their items and experience go into it instead of scattering on the ground.
 
+## Using a grave
+
+### Get your items back
+
+![A grave, with what is in it and the time left](https://shelf.aki.sh/media/33b9367ee60f2506e9dd78995e92de056999b7a74a06b3ba555476f0b374c6f1)
+
+Right-click the grave to get everything back. Armour goes on if the slot is free, and what does not fit stays in the grave. Above the grave you can see how much is in it and the time left.
+
+### Look inside
+
+![Looking at what is in a grave](https://shelf.aki.sh/media/5f71c09cd60cd004f08ce9cf3fb4f91c482a0e41a96a65fb28b88d7e104a4331)
+
+Sneak and right-click to look inside without taking anything. Break it to drop everything there.
+
 ## Features
 
-- Right-click the grave to get everything back. Armour goes on if the slot is free, and what does not fit stays in the grave
-- Sneak and right-click to look inside without taking anything. Break it to drop everything there
 - For the first 15 minutes only the owner can open it, then anyone can. After 30 minutes it expires and the items drop. Both times can be changed
 - Explosions, pistons, water, lava and mobs do not break it, and it is still there after a restart
 - If you die in lava, water or the void, the grave goes to a free spot nearby. Places where the player could not build, for example because of WorldGuard, are avoided if possible
