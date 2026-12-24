@@ -3,7 +3,7 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
-## 0.3.0 - unreleased
+## 0.3.0 - 2026-12-24
 
 - `/graves` opens a menu of your graves side by side, with the place, the time left, the number of items and the
   distance. Left click teleports, when that is allowed, and right click gives a compass. The list in the chat is now
