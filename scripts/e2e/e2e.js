@@ -160,6 +160,12 @@ function setConfig(pairs) {
     // 6. others may open it after public-after; 7. expired graves drop their items
     setConfig({ 'public-after': '5s' });
     cmd('graves reload'); await sleep(500);
+    // a file with a mistake in it is refused; that public-after stayed shows below
+    const cfg = path.join(dir, 'plugins/BoundGrave/config.yml'), good = fs.readFileSync(cfg, 'utf8');
+    fs.writeFileSync(cfg, good + '\nbroken: "\n'); log = '';
+    cmd('graves reload'); await sleep(800);
+    check('settings with a mistake are not loaded', /Not reloaded: there is a mistake/.test(plain()) && /config\.yml has a mistake/.test(plain()));
+    fs.writeFileSync(cfg, good);
     const other2 = await join('Other');
     block = await goTo(other2, 'Other', after);
     await other2.activateBlock(block).catch(() => {}); await sleep(1200);

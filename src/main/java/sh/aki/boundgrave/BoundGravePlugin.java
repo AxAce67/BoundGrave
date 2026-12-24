@@ -2,6 +2,8 @@ package sh.aki.boundgrave;
 
 import org.bukkit.Material;
 import org.bukkit.command.PluginCommand;
+import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.permissions.Permission;
 import org.bukkit.permissions.PermissionDefault;
 import org.bukkit.plugin.PluginManager;
@@ -19,6 +21,7 @@ import sh.aki.boundgrave.grave.Preview;
 import sh.aki.boundgrave.grave.Teleports;
 import sh.aki.boundgrave.i18n.Messages;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Objects;
@@ -115,6 +118,10 @@ public final class BoundGravePlugin extends JavaPlugin {
     public boolean load() {
         try {
             saveDefaultConfig();
+            if (settings != null) {
+                // reloadConfig would take a file with a mistake in it for an empty one.
+                new YamlConfiguration().load(new File(getDataFolder(), "config.yml"));
+            }
             reloadConfig();
             PluginConfig parsed = PluginConfig.parse(getConfig(), BoundGravePlugin::isItem, BoundGravePlugin::isBlock);
             Messages loaded = Messages.load(parsed.language(), getDataFolder().toPath().resolve("lang"));
@@ -124,9 +131,12 @@ public final class BoundGravePlugin extends JavaPlugin {
             messages = loaded;
             registerTiers(before);
             return true;
+        } catch (InvalidConfigurationException e) {
+            getLogger().warning("Not reloaded, config.yml has a mistake: " + e.getMessage());
+            return false;
         } catch (IOException | RuntimeException e) {
             getLogger().severe("Could not load the configuration: " + e);
-            return settings != null;
+            return false;
         }
     }
 
@@ -140,13 +150,15 @@ public final class BoundGravePlugin extends JavaPlugin {
         return m != null && m.isBlock() && m.isSolid() || m == Material.PLAYER_HEAD;
     }
 
-    public void reload() {
+    /** False if the settings could not be read; the ones before stay. */
+    public boolean reload() {
         graves.hideAll();
         Material before = graves.graveBlock();
-        load();
+        boolean ok = load();
         graves.changeBlocks(before);
         graves.showAll();
         checkEconomy();
+        return ok;
     }
 
     public PluginConfig settings() {

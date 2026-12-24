@@ -70,7 +70,10 @@ public final class GravesCommand implements TabExecutor {
                     m.send(sender, "error.no-permission");
                     return true;
                 }
-                plugin.reload();
+                if (!plugin.reload()) {
+                    m.send(sender, "reload.failed");
+                    return true;
+                }
                 int warnings = plugin.settings().warnings().size();
                 if (warnings == 0) {
                     m.send(sender, "reload.done");
