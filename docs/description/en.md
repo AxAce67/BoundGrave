@@ -14,6 +14,12 @@ Right-click the grave to get everything back. Armour goes on if the slot is free
 
 Sneak and right-click to look inside without taking anything. Break it to drop everything there.
 
+### Find your graves
+
+![The menu with your graves](../images/graves.webp)
+
+`/graves` shows where your graves are, the time left and how much is in each one. Right-click one for a compass that points to it.
+
 ## Features
 
 ### Keeping the items safe
@@ -25,7 +31,6 @@ Sneak and right-click to look inside without taking anything. Break it to drop e
 
 ### Finding your grave
 
-- `/graves` shows the place, the time left and how much is in each grave
 - After respawning you get a compass that points to the grave
 - Players can teleport to their graves if you turn it on. You can set a wait and a price
 
