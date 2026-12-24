@@ -3,7 +3,7 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.2.0 - 2026-12-24
 
 - `/graves tp` can have a wait (`teleport.wait`), called off by moving or being hurt, a time between two teleports (`teleport.cooldown`) and a price in money (`teleport.cost-money`, through Vault). All are off by default
 - Tiers: players with the permission `boundgrave.tier.<name>` can have graves that last longer, more graves, and their own rules for `/graves tp`
@@ -12,6 +12,7 @@ All notable changes to this project are documented here. Versions follow
 - The list of graves has buttons for the compass and for teleporting, and `/graves deaths` one for giving the items back
 - The Overworld, the Nether and the End are called by their names instead of `world`, `world_nether` and `world_the_end`
 - Messages you changed in `lang/` keep working
+- If you go back to an older version: it cannot read graves of a tier or of a player killed by another player. Their files are not deleted
 
 ## 0.1.3 - 2026-12-23
 
