@@ -301,6 +301,10 @@ function setConfig(pairs) {
     line = await heard(/You can teleport again in 9:/, async () => other2.chat('/graves tp'));
     check('the next teleport has to wait', !!line && !near(g), `(told: ${told.join(' | ')})`);
 
+    setConfig({ cooldown: '0s', wait: '0s' }); cmd('graves reload'); await sleep(500);
+    line = await heard(/Teleported/, async () => other2.chat('/graves tp'));
+    check('a shorter cooldown counts at once', !!line && near(g), `(told: ${told.join(' | ')})`);
+
     // 17. money
     setConfig({ 'cost-levels': '0', wait: '0s', cooldown: '0s', 'cost-money': '40' });
     cmd('graves reload'); await sleep(500);

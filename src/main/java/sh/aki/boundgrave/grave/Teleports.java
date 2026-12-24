@@ -26,13 +26,17 @@ import java.util.UUID;
 /** {@code /graves tp}: the wait, what it costs and the time between two teleports. Only on the main thread. */
 public final class Teleports implements Listener {
 
+    /** A teleport, and when its cooldown ends as it was set then. */
+    private record Used(long at, long until) {
+    }
+
     private record Waiting(BukkitTask task, Teleport terms) {
     }
 
     private final BoundGravePlugin plugin;
     private final Map<UUID, Waiting> waiting = new HashMap<>();
-    /** When each player may teleport again. */
-    private final Map<UUID, Long> next = new HashMap<>();
+    /** Each player's last teleport, until its cooldown is over. */
+    private final Map<UUID, Used> used = new HashMap<>();
 
     public Teleports(BoundGravePlugin plugin) {
         this.plugin = plugin;
@@ -46,12 +50,15 @@ public final class Teleports implements Listener {
 
     public void request(Player player, Graves.Grave grave, Teleport terms) {
         Messages m = plugin.messages();
-        long left = next.getOrDefault(player.getUniqueId(), 0L) - System.currentTimeMillis();
+        // A shorter cooldown, from the config or a permission given since, counts at once.
+        Used last = used.get(player.getUniqueId());
+        long left = last == null ? 0
+                : Math.min(last.until(), last.at() + terms.cooldownSeconds() * 1000L) - System.currentTimeMillis();
         if (left > 0) {
             m.send(player, "tp.cooldown", Durations.format((left + 999) / 1000));
             return;
         }
-        next.remove(player.getUniqueId());
+        used.remove(player.getUniqueId());
         if (plugin.graves().location(grave) == null) {
             m.send(player, "tp.no-world");
             return;
@@ -113,7 +120,8 @@ public final class Teleports implements Listener {
         }
         player.setLevel(Math.max(0, player.getLevel() - terms.costLevels()));
         if (terms.cooldownSeconds() > 0) {
-            next.put(player.getUniqueId(), System.currentTimeMillis() + terms.cooldownSeconds() * 1000);
+            long now = System.currentTimeMillis();
+            used.put(player.getUniqueId(), new Used(now, now + terms.cooldownSeconds() * 1000L));
         }
         if (money != null) {
             m.send(player, "tp.done-cost", cost(player, terms));
@@ -222,7 +230,7 @@ public final class Teleports implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         cancel(event.getPlayer(), null);
-        next.values().removeIf(until -> until < System.currentTimeMillis());
+        used.values().removeIf(u -> u.until() < System.currentTimeMillis());
     }
 
     /** On top of the grave, or beside it when a ceiling is in the way. */
