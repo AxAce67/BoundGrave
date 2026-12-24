@@ -65,6 +65,33 @@ In worlds with keepInventory nothing is dropped, so there are no graves.
 
 The other commands, the permissions and the settings are in the [README](https://github.com/AxAce67/BoundGrave#readme).
 
+## Troubleshooting
+
+### No grave appears
+
+There is no grave when one of these is true:
+
+- The game rule `keepInventory` (`keep_inventory` from 1.21.11) is on
+- The player died in a world listed in `grave.disabled-worlds`
+- `pvp.on-death` is `drop` and another player killed them
+- They had no items and no experience
+
+### I cannot find my grave
+
+`/graves` shows where it is and the time left. If nothing is listed, the grave has expired, someone has opened it, or there was none.
+
+### The grave expired and the items are gone
+
+When a grave expires, its items fall to the ground and disappear after a while, like any dropped item. Admins can see what a player had with `/graves deaths <player>` and give it back with `/graves restore <player> <number>`, while that player is online. The list also has what the player already got back, so ask them first.
+
+### Someone else opened my grave
+
+By default, anyone can open a grave after 15 minutes. With `grave.public-after: never`, only the owner and admins can.
+
+### `/graves tp` does not work
+
+By default, only admins can use it. Set `teleport.enabled: true` to let everyone use it. It costs 5 levels each time; set `teleport.cost-levels: 0` to make it free.
+
 ## Requirements
 
 - Paper 1.20.6 to 26.3, or a fork such as Purpur. It does not run on Spigot or Folia
