@@ -16,12 +16,30 @@ Sneak and right-click to look inside without taking anything. Break it to drop e
 
 ## Features
 
-- For the first 15 minutes only the owner can open it, then anyone can. After 30 minutes it expires and the items drop. Both times can be changed
-- Explosions, pistons, water, lava and mobs do not break it, and it is still there after a restart. If you die in lava, water or the void, the grave goes to a free spot nearby. Places where the player could not build, for example because of WorldGuard, are avoided if possible
-- `/graves` shows your graves side by side, with the place, the time left and how much is in them. Right-click one for a compass that points to it. You also get one after respawning
-- Players can teleport to their graves if you turn it on, with a wait, a time between two teleports and a price in levels or money
-- Players with a permission can get more: graves that last longer, free teleports and so on. When a player is killed by another, there can be no grave, or one the killer may open. Admins can see what a player had when they died, and give it back
-- With [BoundPack](https://github.com/AxAce67/BoundPack) set to `on-death: drop`, the backpack goes into the grave too. Graves can also be shown on the map of [FeatherMap](https://github.com/AxAce67/FeatherMap) (off by default)
+### Keeping the items safe
+
+- For the first 15 minutes, only the owner can open the grave
+- After 30 minutes it expires and the items drop. Both times can be changed
+- Explosions, pistons, water, lava and mobs do not break it. It is still there after a restart
+- If you die in lava or the void, the grave goes to a free spot nearby
+
+### Finding your grave
+
+- `/graves` shows the place, the time left and how much is in each grave
+- After respawning you get a compass that points to the grave
+- Players can teleport to their graves if you turn it on. You can set a wait and a price
+
+### For admins
+
+- See what a player had when they died, and give it back
+- With permissions, some players can get graves that last longer or free teleports
+- When a player is killed by another, there can be no grave, or one the killer may open
+
+### With other plugins
+
+- [BoundPack](https://shelf.aki.sh/en/p/boundpack): with `on-death: drop`, the backpack goes into the grave too
+- [FeatherMap](https://shelf.aki.sh/en/p/feathermap): graves can be shown on the map (off by default)
+- WorldGuard and others: places where the player could not build are avoided if possible
 
 ## Getting started
 
@@ -47,6 +65,9 @@ The other commands, the permissions and the settings are in the [README](https:/
 - Paper 1.20.6 to 26.3, or a fork such as Purpur. It does not run on Spigot or Folia
 - Java 21 or newer
 - Messages are in English and Japanese, in the language of each player's game
+
+### Connections to other sites
+
 - Sends anonymous usage statistics (server version, number of players and the like) to [bStats](https://bstats.org). To turn it off, set `enabled: false` in `plugins/bStats/config.yml`
 
 This is a beta. If something is wrong, please report it on [GitHub](https://github.com/AxAce67/BoundGrave/issues).
