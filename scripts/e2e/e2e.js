@@ -268,7 +268,7 @@ function setConfig(pairs) {
     cmd('clear Tester'); cmd('kill @e[type=item]'); cmd('give Tester slime_ball 2'); cmd('give Tester flint 3'); await sleep(500);
     g = await dieAway(bot, 'Tester');
     check('ignored items drop as usual', !!g && g.items === 3 && await passed(dropped('slime_ball')), g ? `(${g.items} in the grave)` : '');
-    const logged = await ask('graves deaths Tester', /Deaths of Tester \((\d+)\)/);
+    const logged = await ask('graves deaths Tester', /Deaths of Tester (\d+)/);
     check('deaths are logged', !!logged && +logged[1] >= 1, logged ? `(${logged[1]} logged)` : '');
     cmd('clear Tester'); await sleep(300);
     await ask(`graves restore Tester ${logged ? logged[1] : 1}`, /Gave/);
