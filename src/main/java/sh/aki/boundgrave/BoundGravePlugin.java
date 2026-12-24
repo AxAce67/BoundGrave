@@ -76,6 +76,7 @@ public final class BoundGravePlugin extends JavaPlugin {
         if (getServer().getPluginManager().isPluginEnabled("FeatherMap")) {
             getServer().getScheduler().runTaskTimer(this, new GraveMap(this)::draw, 20L, 100L);
         }
+        getServer().getPluginManager().registerEvents(new Updates(this), this);
         new Metrics(this, 36197);
         // Economy plugins may start after this one.
         getServer().getScheduler().runTask(this, this::checkEconomy);

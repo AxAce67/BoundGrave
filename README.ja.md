@@ -60,6 +60,7 @@ keepInventory が有効なワールドでは、アイテムを落とさないの
 | 項目 | 初期設定 | 内容 |
 |---|---|---|
 | `language` | `auto` | メッセージの言語。`auto` はプレイヤーのゲームの言語 |
+| `update-check` | `true` | 新しい版が出たことを、管理者とコンソールに知らせる |
 | `grave.expire-after` | `30m` | お墓が残る時間 |
 | `grave.on-expire` | `drop` | 期限が切れたとき、中身を落とす（`drop`）か消す（`delete`）か |
 | `grave.public-after` | `15m` | 誰でも開けられるようになるまでの時間。`never` なら持ち主と管理者だけ |
@@ -119,6 +120,7 @@ tiers:
 - Java 21 以降
 - メッセージは日本語と英語。プレイヤーのゲームの言語に合わせます
 - サーバーのバージョンや人数などの統計を、匿名で [bStats](https://bstats.org) に送ります。止めるには `plugins/bStats/config.yml` で `enabled: false` にします
+- 新しい版があるかを、1 日 2 回 [CraftShelf](https://shelf.aki.sh) に問い合わせます。送るのは、このプラグインと Minecraft のバージョンだけです。止めるには `config.yml` で `update-check: false` にします
 
 ## ビルド
 

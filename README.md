@@ -60,6 +60,7 @@ These are in `plugins/BoundGrave/config.yml`, with comments. Times are written a
 | Option | Default | |
 |---|---|---|
 | `language` | `auto` | Language of the messages. `auto` is the language of each player's game |
+| `update-check` | `true` | Tell admins and the console when a new version is out |
 | `grave.expire-after` | `30m` | How long a grave lasts |
 | `grave.on-expire` | `drop` | What happens then: `drop` the items or `delete` them |
 | `grave.public-after` | `15m` | When anyone can open it. With `never`, only the owner and admins can |
@@ -119,6 +120,7 @@ Every change to the code is tried on real servers with bots: making graves, prot
 - Java 21 or newer
 - Messages are in English and Japanese, in the language of each player's game
 - Sends anonymous usage statistics (server version, number of players and the like) to [bStats](https://bstats.org). To turn it off, set `enabled: false` in `plugins/bStats/config.yml`
+- Asks [CraftShelf](https://shelf.aki.sh) twice a day whether a new version is out. It sends only the versions of this plugin and of Minecraft. To turn it off, set `update-check: false` in `config.yml`
 
 ## Building
 

@@ -2,6 +2,7 @@
 // Run it through scripts/e2e-test.sh, which prepares the server.
 // usage: node e2e.js <serverDir> <java> <botVersion> [pack] [money] [map]
 const { spawn } = require('child_process');
+const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const mineflayer = require('mineflayer');
@@ -13,9 +14,14 @@ let server, log = '';
 const results = [];
 const check = (name, ok, detail = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'} ${name} ${detail}`); };
 
+// Stands in for CraftShelf, with a version newer than any.
+const asked = [];
+const site = http.createServer((req, res) => { asked.push(req.url); res.end('{"number":"99.1.0"}'); }).listen(0, '127.0.0.1');
+
 async function startServer() {
+  if (!site.listening) await new Promise((r) => site.once('listening', r));
   log = '';
-  server = spawn(java, ['-Xms1G', '-Xmx1G', '-Duser.language=en', '-jar', 'paper.jar', 'nogui'], { cwd: dir });
+  server = spawn(java, ['-Xms1G', '-Xmx1G', '-Duser.language=en', `-Dboundgrave.updates=http://127.0.0.1:${site.address().port}`, '-jar', 'paper.jar', 'nogui'], { cwd: dir });
   server.stdout.on('data', (d) => { log += d; });
   server.stderr.on('data', (d) => { log += d; });
   await waitLog(/Done \(/, 240000);
@@ -151,6 +157,13 @@ function setConfig(pairs) {
     await startServer();
     const after = await graveOf('Tester');
     bot = await join('Tester');
+    // the notice comes a few seconds after joining, to admins only
+    const news = { Tester: [], News: [] }; bot.on('messagestr', (m) => news.Tester.push(m));
+    const plainPlayer = await join('News'); plainPlayer.on('messagestr', (m) => news.News.push(m));
+    await sleep(4000); plainPlayer.quit();
+    const about = (l) => l.filter((m) => /BoundGrave 99\.1\.0 is out/.test(m)).length;
+    check('admins and the console hear of a new version', about(news.Tester) === 1 && about(news.News) === 0 && /BoundGrave 99\.1\.0 is out .*https:\/\/shelf\.aki\.sh\/en\/p\/boundgrave\/v\/99\.1\.0/.test(plain())
+      && asked.length > 0 && asked.every((u) => u === `/api/v1/projects/boundgrave/latest?on=paper&mc=${path.basename(dir).replace('purpur-', '')}`), `(${about(news.Tester)}, ${about(news.News)}, ${asked[0]})`);
     await goTo(bot, 'Tester', g);
     await sleep(1000);
     check('graves survive a restart', !!after && after.items === 7 && await passed(`execute if block ${g.x} ${g.y} ${g.z} minecraft:player_head`),
