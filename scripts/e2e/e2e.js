@@ -44,7 +44,7 @@ async function join(name) {
 // The newest grave of a player (the list is oldest first), or null.
 async function graveOf(name) {
   log = ''; cmd(`graves list ${name}`); await sleep(1000);
-  const all = [...plain().matchAll(/(\S+) (-?\d+) (-?\d+) (-?\d+) (\d+) item/g)];
+  const all = [...plain().matchAll(/(\S+) (-?\d+) (-?\d+) (-?\d+)\s+(\d+) item/g)];
   const m = all[all.length - 1];
   return m ? { x: +m[2], y: +m[3], z: +m[4], items: +m[5] } : null;
 }
@@ -230,9 +230,9 @@ function setConfig(pairs) {
     fs.writeFileSync(cf, fs.readFileSync(cf, 'utf8').replace('disabled-worlds: []', 'disabled-worlds: [world]'));
     cmd('graves reload'); await sleep(500);
     cmd('clear Tester'); cmd('kill @e[type=item]'); cmd('give Tester coal 4'); await sleep(500);
-    const before = (await ask('graves list Tester', /Graves \((\d+)\)/)) || [0, 0];
+    const before = (await ask('graves list Tester', /Graves (\d+)/)) || [0, 0];
     await dieAway(bot, 'Tester');
-    const afterCount = (await ask('graves list Tester', /Graves \((\d+)\)/)) || [0, 0];
+    const afterCount = (await ask('graves list Tester', /Graves (\d+)/)) || [0, 0];
     check('no grave in a disabled world', +afterCount[1] === +before[1] && await passed(dropped('coal')),
       `(graves ${before[1]} -> ${afterCount[1]})`);
 

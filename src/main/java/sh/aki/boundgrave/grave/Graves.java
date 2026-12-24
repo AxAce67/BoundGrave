@@ -253,7 +253,8 @@ public final class Graves implements Listener {
             }
         });
         if (config().deathMessage()) {
-            plugin.messages().send(player, "grave.created", at.x(), at.y(), at.z(), player.getWorld().getName());
+            plugin.messages().send(player, "grave.created", at.x(), at.y(), at.z(),
+                    plugin.messages().world(player, player.getWorld()));
         }
     }
 

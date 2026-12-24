@@ -3,6 +3,13 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- New look for the chat: a mark shows whether something worked, lists and help are easier to read, and commands can be clicked
+- The list of graves has buttons for the compass and for teleporting, and `/graves deaths` one for giving the items back
+- The Overworld, the Nether and the End are called by their names instead of `world`, `world_nether` and `world_the_end`
+- Messages you changed in `lang/` keep working
+
 ## 0.1.3 - 2026-12-23
 
 - Time the server is stopped no longer counts for `expire-after` and `public-after`

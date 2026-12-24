@@ -125,7 +125,7 @@ public final class Compasses implements Listener {
         String time = left == Durations.NEVER ? "∞" : Durations.format(left);
         if (at == null || !at.getWorld().equals(player.getWorld())) {
             player.sendActionBar(plugin.messages().get(player, "compass.other-world",
-                    at == null ? "?" : at.getWorld().getName(), time));
+                    plugin.messages().world(player, at == null ? null : at.getWorld()), time));
         } else {
             player.sendActionBar(plugin.messages().get(player, "compass.info", g.record().x(), g.record().y(),
                     g.record().z(), Math.round(at.distance(player.getLocation())), time));

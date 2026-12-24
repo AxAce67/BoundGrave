@@ -1,5 +1,6 @@
 package sh.aki.boundgrave.command;
 
+import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.OfflinePlayer;
@@ -91,9 +92,30 @@ public final class GravesCommand implements TabExecutor {
             GraveRecord r = g.record();
             World w = Bukkit.getWorld(r.world());
             long left = plugin.graves().secondsLeft(g);
-            m.send(sender, "list.entry", w == null ? "?" : w.getName(), r.x(), r.y(), r.z(), g.itemCount(), r.xp(),
-                    left == Durations.NEVER ? "∞" : Durations.format(left), i + 1);
+            m.send(sender, "list.entry", m.world(sender, w), r.x(), r.y(), r.z(), g.itemCount(), r.xp(),
+                    left == Durations.NEVER ? "∞" : Durations.format(left), i + 1, buttons(sender, i + 1, owner));
         }
+    }
+
+    /** What can be done with a grave of the list: only what this player may do on this server. */
+    private Component buttons(CommandSender sender, int number, String owner) {
+        if (!(sender instanceof Player)) {
+            return Component.empty();
+        }
+        Messages m = plugin.messages();
+        boolean admin = sender.hasPermission(ADMIN);
+        if (owner != null) {
+            return m.get(sender, "button.tp-other", number, owner);
+        }
+        Component all = Component.empty();
+        if (plugin.settings().compass().enabled()) {
+            all = all.append(m.get(sender, "button.compass", number)).append(Component.space());
+        }
+        int cost = admin ? 0 : plugin.settings().teleport().costLevels();
+        if (admin || plugin.settings().teleport().enabled()) {
+            all = all.append(m.get(sender, cost > 0 ? "button.tp-cost" : "button.tp", number, cost));
+        }
+        return all;
     }
 
     /** {@code /graves tp [number]} for your own graves, {@code /graves tp <player> [number]} for admins. */
@@ -137,7 +159,7 @@ public final class GravesCommand implements TabExecutor {
         at.setPitch(player.getLocation().getPitch());
         if (player.teleport(at)) {
             player.setLevel(player.getLevel() - cost);
-            m.send(player, "tp.done", cost);
+            m.send(player, cost > 0 ? "tp.done" : "tp.done-free", cost);
         }
     }
 
@@ -193,7 +215,9 @@ public final class GravesCommand implements TabExecutor {
             GraveRecord r = log.get(i);
             World w = Bukkit.getWorld(r.world());
             m.send(sender, "deaths.entry", i + 1, TIME.format(Instant.ofEpochMilli(r.createdAt())),
-                    w == null ? "?" : w.getName(), r.x(), r.y(), r.z(), r.items().size(), r.xp());
+                    m.world(sender, w), r.x(), r.y(), r.z(), r.items().size(), r.xp(),
+                    sender instanceof Player && Bukkit.getPlayer(id) != null
+                            ? m.get(sender, "button.restore", i + 1, args[1]) : Component.empty());
         }
     }
 
