@@ -18,7 +18,7 @@ Sneak and right-click to look inside without taking anything. Break it to drop e
 
 - For the first 15 minutes only the owner can open it, then anyone can. After 30 minutes it expires and the items drop. Both times can be changed
 - Explosions, pistons, water, lava and mobs do not break it, and it is still there after a restart. If you die in lava, water or the void, the grave goes to a free spot nearby. Places where the player could not build, for example because of WorldGuard, are avoided if possible
-- `/graves` shows your graves side by side, with the place, the time left and how much is in them. A click gives a compass that points to one. You also get one after respawning
+- `/graves` shows your graves side by side, with the place, the time left and how much is in them. Right-click one for a compass that points to it. You also get one after respawning
 - Players can teleport to their graves if you turn it on, with a wait, a time between two teleports and a price in levels or money
 - Players with a permission can get more: graves that last longer, free teleports and so on. When a player is killed by another, there can be no grave, or one the killer may open. Admins can see what a player had when they died, and give it back
 - With [BoundPack](https://github.com/AxAce67/BoundPack) set to `on-death: drop`, the backpack goes into the grave too. Graves can also be shown on the map of [FeatherMap](https://github.com/AxAce67/FeatherMap) (off by default)
