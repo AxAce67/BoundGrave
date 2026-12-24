@@ -25,10 +25,10 @@ When a player dies, a grave with their head appears on the spot. Their items and
 - Sneak and right-click to look inside without taking anything. Break it to drop everything there
 - For the first 15 minutes only the owner can open it, then anyone can. After 30 minutes it expires and the items drop. Both times can be changed
 - Explosions, pistons, water, lava and mobs do not break it, and it is still there after a restart. If you die in lava, water or the void, the grave goes to a free spot nearby. Places where the player could not build, for example because of WorldGuard, are avoided if possible
-- After respawning you get a compass that points to the grave. `/graves tp` takes you there (off by default), with a wait, a time between two teleports and a price in levels or money
-- Players with a permission can get more: graves that last longer, free teleports and so on. When a player is killed by another, there can be no grave, or one the killer may open
-- Admins can see what a player had when they died, and give it back
-- With [BoundPack](https://github.com/AxAce67/BoundPack) set to `on-death: drop`, the backpack goes into the grave too
+- `/graves` shows your graves side by side, with the place, the time left and how much is in them. A click gives a compass that points to one. You also get one after respawning
+- Players can teleport to their graves if you turn it on, with a wait, a time between two teleports and a price in levels or money
+- Players with a permission can get more: graves that last longer, free teleports and so on. When a player is killed by another, there can be no grave, or one the killer may open. Admins can see what a player had when they died, and give it back
+- With [BoundPack](https://github.com/AxAce67/BoundPack) set to `on-death: drop`, the backpack goes into the grave too. Graves can also be shown on the map of [FeatherMap](https://github.com/AxAce67/FeatherMap) (off by default)
 
 ## Getting started
 
@@ -41,7 +41,8 @@ In worlds with keepInventory nothing is dropped, so there are no graves.
 
 | Command | Permission | |
 |---|---|---|
-| `/graves` | `boundgrave.use` | Your graves, coordinates and time left |
+| `/graves` | `boundgrave.use` | A menu of your graves. Left click to teleport (when allowed), right click for a compass |
+| `/graves list` | `boundgrave.use` | The same list in the chat |
 | `/graves compass [number]` | `boundgrave.use` | A compass to one of your graves (default: the newest) |
 | `/graves tp [number]` | `boundgrave.use` | Teleport to your grave, when `teleport.enabled` |
 | `/graves tp <player> [number]` | `boundgrave.admin` | Teleport to another player's grave |
@@ -82,6 +83,7 @@ These are in `plugins/BoundGrave/config.yml`, with comments. Times are written a
 | `teleport.cooldown` | `0s` | Time until the next teleport |
 | `pvp.on-death` | `grave` | When killed by another player. `drop`: no grave, the items fall as usual |
 | `pvp.killer-can-open` | `false` | The killer can open the grave without waiting |
+| `map.feathermap` | `false` | Show graves on the map of [FeatherMap](https://github.com/AxAce67/FeatherMap) with the owner's name, the number of items and the time left. Everyone who can open the map sees them |
 | `tiers` | none | Values for players with a permission, see below |
 
 ### Other values for some players
@@ -126,7 +128,7 @@ Every change to the code is tried on real servers with bots: making graves, prot
 scripts/e2e-test.sh 1.20.6 1.21.11  # bot test on real servers (needs Node.js)
 ```
 
-Set `BOUNDPACK_JAR=/path/to/BoundPack.jar` to include the BoundPack test, and `VAULT_JAR` and `BALLAST_JAR` (Ballast Economy) to pay with money.
+Set `BOUNDPACK_JAR=/path/to/BoundPack.jar` to include the BoundPack test, and `VAULT_JAR` and `BALLAST_JAR` (Ballast Economy) to pay with money. `FEATHERMAP_JAR` includes the map.
 
 ## License
 

@@ -33,6 +33,7 @@ public final class Teleports implements Listener {
     private record Waiting(BukkitTask task, Teleport terms) {
     }
 
+    private static final String ADMIN = "boundgrave.admin";
     private final BoundGravePlugin plugin;
     private final Map<UUID, Waiting> waiting = new HashMap<>();
     /** Each player's last teleport, until its cooldown is over. */
@@ -42,13 +43,36 @@ public final class Teleports implements Listener {
         this.plugin = plugin;
     }
 
+    /** Whether the player may teleport to their own graves. */
+    public boolean offered(Player player) {
+        return player.hasPermission(ADMIN) || rules(player).enabled();
+    }
+
+    /** What {@link #to} costs the player, in their language, or "" when it is free. */
+    public String price(Player player) {
+        return player.hasPermission(ADMIN) ? "" : cost(player, rules(player));
+    }
+
+    /** By the rules for this player. */
+    public void to(Player player, Graves.Grave grave) {
+        if (player.hasPermission(ADMIN)) {
+            now(player, grave);
+        } else {
+            request(player, grave, rules(player));
+        }
+    }
+
+    private Teleport rules(Player player) {
+        return plugin.settings().tierFor(player::hasPermission).teleport();
+    }
+
     /** An admin: at once and free. */
-    public void now(Player player, Graves.Grave grave) {
+    private void now(Player player, Graves.Grave grave) {
         cancel(player, null);
         go(player, grave.record().id(), new Teleport(true, 0, 0, 0, 0, false, false));
     }
 
-    public void request(Player player, Graves.Grave grave, Teleport terms) {
+    private void request(Player player, Graves.Grave grave, Teleport terms) {
         Messages m = plugin.messages();
         // A shorter cooldown, from the config or a permission given since, counts at once.
         Used last = used.get(player.getUniqueId());
@@ -152,7 +176,7 @@ public final class Teleports implements Listener {
     }
 
     /** What a teleport costs in the player's language, or "" when it is free. */
-    public String cost(Player player, Teleport terms) {
+    private String cost(Player player, Teleport terms) {
         Messages m = plugin.messages();
         String lang = m.languageOf(player);
         String levels = m.raw(lang, "cost.levels").replace("{0}", Integer.toString(terms.costLevels()));

@@ -74,6 +74,11 @@ pvp:
   # The killer can open the grave right away, without waiting for public-after.
   killer-can-open: false
 
+# Graves on a web map, with the owner's name, the number of items and the time left.
+map:
+  # Needs the plugin FeatherMap. Off, because everyone who can open the map sees where the graves are.
+  feathermap: false
+
 # Other values for some players, for example VIPs. The name is up to you; give the players the permission
 # boundgrave.tier.<name>. Operators do not have it by themselves. With more than one, the first in this list counts.
 # What you leave out is as above. Possible: expire-after, public-after, max-per-player, and everything under teleport.

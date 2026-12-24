@@ -11,7 +11,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import sh.aki.boundgrave.BoundGravePlugin;
 import sh.aki.boundgrave.config.Durations;
-import sh.aki.boundgrave.config.PluginConfig;
 import sh.aki.boundgrave.grave.GraveRecord;
 import sh.aki.boundgrave.grave.Graves;
 import sh.aki.boundgrave.i18n.Messages;
@@ -41,7 +40,11 @@ public final class GravesCommand implements TabExecutor {
         switch (sub) {
             case "" -> {
                 if (sender instanceof Player p) {
-                    list(sender, plugin.graves().of(p.getUniqueId()), null);
+                    if (plugin.graves().of(p.getUniqueId()).isEmpty()) {
+                        m.send(p, "list.none");
+                    } else {
+                        plugin.menu().open(p);
+                    }
                 } else {
                     help(sender);
                 }
@@ -52,7 +55,9 @@ public final class GravesCommand implements TabExecutor {
             case "restore" -> restore(sender, args);
             case "compass" -> compass(sender, args);
             case "list" -> {
-                if (!sender.hasPermission(ADMIN)) {
+                if (args.length < 2 && sender instanceof Player p) {
+                    list(p, plugin.graves().of(p.getUniqueId()), null);
+                } else if (!sender.hasPermission(ADMIN)) {
                     m.send(sender, "error.no-permission");
                 } else if (args.length < 2) {
                     m.send(sender, "usage.list");
@@ -108,8 +113,8 @@ public final class GravesCommand implements TabExecutor {
         if (plugin.settings().compass().enabled()) {
             all = all.append(m.get(sender, "button.compass", number)).append(Component.space());
         }
-        if (mayTeleport(sender)) {
-            String cost = sender.hasPermission(ADMIN) ? "" : plugin.teleports().cost(player, terms(player));
+        if (plugin.teleports().offered(player)) {
+            String cost = plugin.teleports().price(player);
             all = all.append(m.get(sender, cost.isEmpty() ? "button.tp" : "button.tp-cost", number, cost));
         }
         return all;
@@ -123,7 +128,6 @@ public final class GravesCommand implements TabExecutor {
             return;
         }
         boolean admin = player.hasPermission(ADMIN);
-        PluginConfig.Teleport terms = terms(player);
         String target = player.getName();
         String number = args.length >= 2 ? args[1] : null;
         if (args.length >= 2 && !args[1].matches("\\d+")) {
@@ -133,29 +137,20 @@ public final class GravesCommand implements TabExecutor {
             }
             target = args[1];
             number = args.length >= 3 ? args[2] : null;
-        } else if (!admin && !terms.enabled()) {
+        } else if (!plugin.teleports().offered(player)) {
             m.send(player, "tp.disabled");
             return;
         }
         Graves.Grave g = pick(sender, target.equals(player.getName())
                 ? plugin.graves().of(player.getUniqueId()) : plugin.graves().ofName(target), number, target);
-        if (g == null) {
-            return;
+        if (g != null) {
+            plugin.teleports().to(player, g);
         }
-        if (admin) {
-            plugin.teleports().now(player, g);
-        } else {
-            plugin.teleports().request(player, g, terms);
-        }
-    }
-
-    private PluginConfig.Teleport terms(Player player) {
-        return plugin.settings().tierFor(player::hasPermission).teleport();
     }
 
     /** Whether to offer {@code /graves tp} for one's own graves. */
     private boolean mayTeleport(CommandSender sender) {
-        return sender.hasPermission(ADMIN) || sender instanceof Player p && terms(p).enabled();
+        return sender.hasPermission(ADMIN) || sender instanceof Player p && plugin.teleports().offered(p);
     }
 
     private UUID uuidOf(String name) {
@@ -284,18 +279,19 @@ public final class GravesCommand implements TabExecutor {
         Messages m = plugin.messages();
         m.send(sender, "help.header", plugin.getPluginMeta().getVersion());
         m.send(sender, "help.graves");
+        m.send(sender, "help.list");
         if (plugin.settings().compass().enabled()) {
             m.send(sender, "help.compass");
         }
         if (mayTeleport(sender)) {
-            String cost = sender instanceof Player p && !p.hasPermission(ADMIN) ? plugin.teleports().cost(p, terms(p)) : "";
+            String cost = sender instanceof Player p ? plugin.teleports().price(p) : "";
             m.send(sender, cost.isEmpty() ? "help.tp" : "help.tp-cost", cost);
         }
         if (sender.hasPermission(ADMIN)) {
             m.send(sender, "help.tp-other");
             m.send(sender, "help.deaths");
             m.send(sender, "help.restore");
-            m.send(sender, "help.list");
+            m.send(sender, "help.list-other");
             m.send(sender, "help.reload");
         }
     }
@@ -304,12 +300,12 @@ public final class GravesCommand implements TabExecutor {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         List<String> options = new ArrayList<>();
         if (args.length == 1) {
-            options.addAll(List.of("help", "compass"));
+            options.addAll(List.of("help", "list", "compass"));
             if (mayTeleport(sender)) {
                 options.add("tp");
             }
             if (sender.hasPermission(ADMIN)) {
-                options.addAll(List.of("list", "deaths", "restore", "reload"));
+                options.addAll(List.of("deaths", "restore", "reload"));
             }
         } else if (args.length == 2 && sender.hasPermission(ADMIN)
                 && List.of("list", "tp", "deaths", "restore").contains(args[0].toLowerCase(Locale.ROOT))) {

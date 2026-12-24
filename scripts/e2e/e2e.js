@@ -1,12 +1,12 @@
 // End-to-end test: starts a real Paper server and lets mineflayer bots die and use graves.
 // Run it through scripts/e2e-test.sh, which prepares the server.
-// usage: node e2e.js <serverDir> <java> <botVersion> [pack] [money]
+// usage: node e2e.js <serverDir> <java> <botVersion> [pack] [money] [map]
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const mineflayer = require('mineflayer');
 const { Vec3 } = require('vec3');
-const [dir, java, version, withPack, withMoney] = process.argv.slice(2);
+const [dir, java, version, withPack, withMoney, withMap] = process.argv.slice(2);
 const PORT = Number(process.env.E2E_PORT || 25640);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let server, log = '';
@@ -338,6 +338,48 @@ function setConfig(pairs) {
     await away3();
     line = await heard(/Teleported/, async () => other3.chat('/graves tp 2'));
     check('a tier can teleport for free', !!line && near3(), `(told: ${told.join(' | ')})`);
+
+    // The menu: two graves in the middle, with their numbers, the newest second
+    const menu = async () => {
+      const opened = new Promise((res) => other3.once('windowOpen', res));
+      other3.chat('/graves');
+      const w = await Promise.race([opened, sleep(4000).then(() => null)]);
+      await sleep(500);
+      return w;
+    };
+    await away3(); cmd('clear Third'); await sleep(300);
+    let gw = await menu();
+    const slots = gw ? gw.slots.slice(0, 27).map((s, i) => (s ? i : -1)).filter((i) => i >= 0) : [];
+    check('the menu shows the graves', slots.join() === '12,13' && gw.slots[13].name === 'grass_block', `(slots ${slots.join()})`);
+    line = await heard(/Teleported/, async () => { await other3.clickWindow(13, 0, 0).catch(() => {}); });
+    check('a click in the menu teleports', !!line && near3() && !other3.currentWindow, `(told: ${told.join(' | ')})`);
+    gw = await menu();
+    if (gw) await other3.clickWindow(12, 1, 0).catch(() => {});
+    await sleep(800);
+    check('a right click gives a compass and nothing else', (await itemsHeld('Third', 'compass')) === 1 && (await itemsHeld('Third', 'grass_block')) === 0);
+    gw = await menu();
+    if (gw) await other3.clickWindow(13, 0, 1).catch(() => {}); // shift click must not take it either
+    await sleep(800);
+    check('nothing can be taken out of the menu', (await itemsHeld('Third', 'grass_block')) === 0);
+    line = await heard(/2 item/, async () => other3.chat('/graves list'));
+    check('/graves list is the list in the chat', !!line, `(told: ${told.join(' | ')})`);
+
+    // On FeatherMap, only when it is switched on
+    if (withMap === 'map') {
+      const markers = async (until = /./) => {
+        let s = '';
+        for (let t = 0; t < 25 && !until.test(s); t++) { await sleep(1000); s = await (await fetch('http://127.0.0.1:8190/api/pins')).text(); }
+        return s;
+      };
+      const before = await markers();
+      fs.writeFileSync(cf, fs.readFileSync(cf, 'utf8').replace('feathermap: false', 'feathermap: true'));
+      cmd('graves reload');
+      const on = await markers(/Third/);
+      check('graves are on the map only when that is on', !/Third/.test(before) && (on.match(/Grave of Third/g) || []).length === 2 && /2 items/.test(on), on.slice(0, 300));
+      fs.writeFileSync(cf, fs.readFileSync(cf, 'utf8').replace('feathermap: true', 'feathermap: false'));
+      cmd('graves reload');
+      check('and gone when it is off again', !/Third/.test(await markers(/^(?!.*Third)/s)));
+    }
 
     // 19. killed by a player
     const slain = async () => {

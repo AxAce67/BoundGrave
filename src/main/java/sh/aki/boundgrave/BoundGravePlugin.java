@@ -11,6 +11,8 @@ import sh.aki.boundgrave.command.GravesCommand;
 import sh.aki.boundgrave.config.PluginConfig;
 import sh.aki.boundgrave.grave.Compasses;
 import sh.aki.boundgrave.grave.DeathLog;
+import sh.aki.boundgrave.grave.GraveMap;
+import sh.aki.boundgrave.grave.GraveMenu;
 import sh.aki.boundgrave.grave.GraveStore;
 import sh.aki.boundgrave.grave.Graves;
 import sh.aki.boundgrave.grave.Preview;
@@ -29,6 +31,7 @@ public final class BoundGravePlugin extends JavaPlugin {
     private Graves graves;
     private Compasses compasses;
     private Preview preview;
+    private GraveMenu menu;
     private DeathLog deathLog;
     private Teleports teleports;
 
@@ -53,6 +56,8 @@ public final class BoundGravePlugin extends JavaPlugin {
         compasses = new Compasses(this);
         preview = new Preview(this);
         teleports = new Teleports(this);
+        menu = new GraveMenu(this);
+        getServer().getPluginManager().registerEvents(menu, this);
         getServer().getPluginManager().registerEvents(teleports, this);
         getServer().getPluginManager().registerEvents(preview, this);
         getServer().getPluginManager().registerEvents(graves, this);
@@ -61,7 +66,13 @@ public final class BoundGravePlugin extends JavaPlugin {
         PluginCommand cmd = Objects.requireNonNull(getCommand("graves"));
         cmd.setExecutor(command);
         cmd.setTabCompleter(command);
-        getServer().getScheduler().runTaskTimer(this, graves::tick, 20L, 20L);
+        getServer().getScheduler().runTaskTimer(this, () -> {
+            graves.tick();
+            menu.tick();
+        }, 20L, 20L);
+        if (getServer().getPluginManager().isPluginEnabled("FeatherMap")) {
+            getServer().getScheduler().runTaskTimer(this, new GraveMap(this)::draw, 20L, 100L);
+        }
         new Metrics(this, 36197);
         // Economy plugins may start after this one.
         getServer().getScheduler().runTask(this, this::checkEconomy);
@@ -156,6 +167,10 @@ public final class BoundGravePlugin extends JavaPlugin {
 
     public Preview preview() {
         return preview;
+    }
+
+    public GraveMenu menu() {
+        return menu;
     }
 
     public Teleports teleports() {

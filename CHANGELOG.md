@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## 0.3.0 - unreleased
+
+- `/graves` opens a menu of your graves side by side, with the place, the time left, the number of items and the
+  distance. Left click teleports, when that is allowed, and right click gives a compass. The list in the chat is now
+  `/graves list`
+- Graves can be shown on the map of [FeatherMap](https://github.com/AxAce67/FeatherMap): `map.feathermap: true`. It is
+  off by default, because everyone who can open the map sees where the graves are
+
 ## 0.2.0 - 2026-12-24
 
 - `/graves tp` can have a wait (`teleport.wait`), called off by moving or being hurt, a time between two teleports (`teleport.cooldown`) and a price in money (`teleport.cost-money`, through Vault). All are off by default

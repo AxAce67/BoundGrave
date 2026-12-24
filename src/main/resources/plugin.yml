@@ -2,15 +2,15 @@ name: BoundGrave
 version: '${version}'
 main: sh.aki.boundgrave.BoundGravePlugin
 api-version: '1.20.6'
-description: Graves that keep a player's items and experience where they died.
+description: Puts a grave where a player died and keeps the items and experience in it.
 authors: [AxAce67]
 website: https://github.com/AxAce67/BoundGrave
-softdepend: [BoundPack, Vault, VaultUnlocked]
+softdepend: [BoundPack, Vault, VaultUnlocked, FeatherMap]
 
 commands:
   graves:
     description: Your graves and where they are
-    usage: /graves [reload]
+    usage: /graves [help]
     aliases: [grave, boundgrave]
 
 permissions:

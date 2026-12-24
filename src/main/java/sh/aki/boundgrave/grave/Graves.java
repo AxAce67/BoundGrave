@@ -47,6 +47,8 @@ import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -139,6 +141,10 @@ public final class Graves implements Listener {
     public Location location(Grave g) {
         World w = Bukkit.getWorld(g.record.world());
         return w == null ? null : new Location(w, g.record.x() + 0.5, g.record.y(), g.record.z() + 0.5);
+    }
+
+    Collection<Grave> all() {
+        return Collections.unmodifiableCollection(byPos.values());
     }
 
     public List<Grave> of(UUID owner) {

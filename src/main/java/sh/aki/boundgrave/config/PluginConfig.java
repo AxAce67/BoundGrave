@@ -15,7 +15,7 @@ public record PluginConfig(String language, Tier normal, List<Tier> tiers, Expir
                            boolean deathMessage, boolean hologram,
                            List<String> hologramLines, boolean keepLeftovers, Set<String> disabledWorlds,
                            Set<String> ignoredItems, boolean respectProtection, String block, int deathLogKeep,
-                           Compass compass, Pvp pvp, List<String> warnings) {
+                           Compass compass, Pvp pvp, boolean featherMap, List<String> warnings) {
 
     public record Compass(boolean enabled, boolean onRespawn) {
     }
@@ -99,7 +99,7 @@ public record PluginConfig(String language, Tier normal, List<Tier> tiers, Expir
                 Set.copyOf(ignored), c.getBoolean("grave.respect-protection", true), block, keep,
                 new Compass(c.getBoolean("compass.enabled", true), c.getBoolean("compass.on-respawn", true)),
                 new Pvp(choice(c, "pvp.on-death", OnPvp.GRAVE, warnings) == OnPvp.GRAVE,
-                        c.getBoolean("pvp.killer-can-open", false)), List.copyOf(warnings));
+                        c.getBoolean("pvp.killer-can-open", false)), c.getBoolean("map.feathermap", false), List.copyOf(warnings));
     }
 
     /** The first tier in the config that the player has the permission for. */

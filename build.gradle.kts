@@ -9,7 +9,12 @@ repositories {
     maven("https://jitpack.io") { content { includeGroup("com.github.MilkBowl") } }
 }
 
+// FeatherMap's API, copied from github.com/AxAce67/FeatherMap: only to compile against, never put in the jar.
+val feathermapApi: SourceSet = sourceSets.create("feathermapApi")
+
 dependencies {
+    "feathermapApiCompileOnly"("io.papermc.paper:paper-api:1.20.6-R0.1-SNAPSHOT")
+    compileOnly(feathermapApi.output)
     // Oldest supported API, so nothing newer is used by accident.
     compileOnly("io.papermc.paper:paper-api:1.20.6-R0.1-SNAPSHOT")
     // Optional: money for /graves tp (Ballast Economy, EssentialsX and others provide it).
