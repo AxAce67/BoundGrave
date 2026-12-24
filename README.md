@@ -4,7 +4,7 @@
 
 # BoundGrave
 
-A grave keeps your items and experience where you died (Minecraft, Paper / Purpur)
+Puts a grave where a player dies and keeps their items and experience in it (Minecraft plugin, Paper / Purpur)
 
 [![build](https://img.shields.io/github/actions/workflow/status/AxAce67/BoundGrave/ci.yml?branch=main&label=build)](https://github.com/AxAce67/BoundGrave/actions/workflows/ci.yml) [![release](https://img.shields.io/github/v/release/AxAce67/BoundGrave?include_prereleases&label=release)](https://github.com/AxAce67/BoundGrave/releases) [![license](https://img.shields.io/github/license/AxAce67/BoundGrave)](LICENSE)<br>
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.20.6%E2%80%9326.3-62B47A) ![server](https://img.shields.io/badge/server-Paper%20%7C%20Purpur-1E88E5) ![Java](https://img.shields.io/badge/Java-21%2B-E76F00)
