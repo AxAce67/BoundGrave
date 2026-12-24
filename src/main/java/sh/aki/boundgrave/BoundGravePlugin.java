@@ -2,6 +2,9 @@ package sh.aki.boundgrave;
 
 import org.bukkit.Material;
 import org.bukkit.command.PluginCommand;
+import org.bukkit.permissions.Permission;
+import org.bukkit.permissions.PermissionDefault;
+import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
 import sh.aki.boundgrave.bstats.Metrics;
 import sh.aki.boundgrave.command.GravesCommand;
@@ -11,11 +14,13 @@ import sh.aki.boundgrave.grave.DeathLog;
 import sh.aki.boundgrave.grave.GraveStore;
 import sh.aki.boundgrave.grave.Graves;
 import sh.aki.boundgrave.grave.Preview;
+import sh.aki.boundgrave.grave.Teleports;
 import sh.aki.boundgrave.i18n.Messages;
 
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Objects;
+import java.util.stream.Stream;
 
 public final class BoundGravePlugin extends JavaPlugin {
 
@@ -25,6 +30,7 @@ public final class BoundGravePlugin extends JavaPlugin {
     private Compasses compasses;
     private Preview preview;
     private DeathLog deathLog;
+    private Teleports teleports;
 
     @Override
     public void onEnable() {
@@ -46,6 +52,8 @@ public final class BoundGravePlugin extends JavaPlugin {
         getServer().getScheduler().runTaskTimer(this, () -> graves.touch(running), 1L, 1200L);
         compasses = new Compasses(this);
         preview = new Preview(this);
+        teleports = new Teleports(this);
+        getServer().getPluginManager().registerEvents(teleports, this);
         getServer().getPluginManager().registerEvents(preview, this);
         getServer().getPluginManager().registerEvents(graves, this);
         getServer().getPluginManager().registerEvents(compasses, this);
@@ -55,6 +63,8 @@ public final class BoundGravePlugin extends JavaPlugin {
         cmd.setTabCompleter(command);
         getServer().getScheduler().runTaskTimer(this, graves::tick, 20L, 20L);
         new Metrics(this, 36197);
+        // Economy plugins may start after this one.
+        getServer().getScheduler().runTask(this, this::checkEconomy);
     }
 
     @Override
@@ -66,6 +76,30 @@ public final class BoundGravePlugin extends JavaPlugin {
         }
     }
 
+    private void checkEconomy() {
+        if (Stream.concat(Stream.of(settings.normal()), settings.tiers().stream())
+                .anyMatch(t -> t.teleport().enabled() && t.teleport().costMoney() > 0) && Teleports.noEconomy()) {
+            getLogger().warning("config.yml: teleport.cost-money needs Vault and an economy plugin; until then "
+                    + "/graves tp does not work for players who have to pay");
+        }
+    }
+
+    /**
+     * Makes the permissions of the tiers known, so that nobody has them unless they are given: the server would
+     * otherwise count operators in.
+     */
+    private void registerTiers(PluginConfig before) {
+        PluginManager pm = getServer().getPluginManager();
+        if (before != null) {
+            before.tiers().forEach(t -> pm.removePermission(t.permission()));
+        }
+        for (PluginConfig.Tier t : settings.tiers()) {
+            if (pm.getPermission(t.permission()) == null) {
+                pm.addPermission(new Permission(t.permission(), "The tier " + t.name() + " in config.yml", PermissionDefault.FALSE));
+            }
+        }
+    }
+
     /** Reloads config and messages. On failure the previous state is kept. */
     public boolean load() {
         try {
@@ -74,8 +108,10 @@ public final class BoundGravePlugin extends JavaPlugin {
             PluginConfig parsed = PluginConfig.parse(getConfig(), BoundGravePlugin::isItem, BoundGravePlugin::isBlock);
             Messages loaded = Messages.load(parsed.language(), getDataFolder().toPath().resolve("lang"));
             parsed.warnings().forEach(w -> getLogger().warning("config.yml: " + w));
+            PluginConfig before = settings;
             settings = parsed;
             messages = loaded;
+            registerTiers(before);
             return true;
         } catch (IOException | RuntimeException e) {
             getLogger().severe("Could not load the configuration: " + e);
@@ -99,6 +135,7 @@ public final class BoundGravePlugin extends JavaPlugin {
         load();
         graves.changeBlocks(before);
         graves.showAll();
+        checkEconomy();
     }
 
     public PluginConfig settings() {
@@ -119,6 +156,10 @@ public final class BoundGravePlugin extends JavaPlugin {
 
     public Preview preview() {
         return preview;
+    }
+
+    public Teleports teleports() {
+        return teleports;
     }
 
     public DeathLog deathLog() {

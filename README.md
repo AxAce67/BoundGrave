@@ -24,9 +24,9 @@ When a player dies, a grave with their head appears on the spot. Their items and
 - Right-click the grave to get everything back. Armour goes on if the slot is free, and what does not fit stays in the grave
 - Sneak and right-click to look inside without taking anything. Break it to drop everything there
 - For the first 15 minutes only the owner can open it, then anyone can. After 30 minutes it expires and the items drop. Both times can be changed
-- Explosions, pistons, water, lava and mobs do not break it, and it is still there after a restart
-- If you die in lava, water or the void, the grave goes to a free spot nearby. Places where the player could not build, for example because of WorldGuard, are avoided if possible
-- After respawning you get a compass that points to the grave. `/graves tp` can take you there for experience levels (off by default)
+- Explosions, pistons, water, lava and mobs do not break it, and it is still there after a restart. If you die in lava, water or the void, the grave goes to a free spot nearby. Places where the player could not build, for example because of WorldGuard, are avoided if possible
+- After respawning you get a compass that points to the grave. `/graves tp` takes you there (off by default), with a wait, a time between two teleports and a price in levels or money
+- Players with a permission can get more: graves that last longer, free teleports and so on. When a player is killed by another, there can be no grave, or one the killer may open
 - Admins can see what a player had when they died, and give it back
 - With [BoundPack](https://github.com/AxAce67/BoundPack) set to `on-death: drop`, the backpack goes into the grave too
 
@@ -43,14 +43,14 @@ In worlds with keepInventory nothing is dropped, so there are no graves.
 |---|---|---|
 | `/graves` | `boundgrave.use` | Your graves, coordinates and time left |
 | `/graves compass [number]` | `boundgrave.use` | A compass to one of your graves (default: the newest) |
-| `/graves tp [number]` | `boundgrave.use` | Teleport to your grave, when `teleport.enabled` (costs levels) |
+| `/graves tp [number]` | `boundgrave.use` | Teleport to your grave, when `teleport.enabled` |
 | `/graves tp <player> [number]` | `boundgrave.admin` | Teleport to another player's grave |
 | `/graves list <player>` | `boundgrave.admin` | Another player's graves |
 | `/graves deaths <player>` | `boundgrave.admin` | What a player had in their last deaths |
 | `/graves restore <player> <number>` | `boundgrave.admin` | Give those items and XP back (player must be online) |
 | `/graves reload` | `boundgrave.admin` | Reload config and messages |
 
-`boundgrave.use` (everyone) gets a grave on death. `boundgrave.admin` (operators) can open and break any grave.
+`boundgrave.use` (everyone) gets a grave on death. `boundgrave.admin` (operators) can open and break any grave, and teleport for free and without a wait.
 
 ## Configuration
 
@@ -75,7 +75,30 @@ These are in `plugins/BoundGrave/config.yml`, with comments. Times are written a
 | `death-log.keep` | `10` | Deaths remembered per player. `0` for none |
 | `compass.enabled`, `compass.on-respawn` | `true` | Whether there is a compass, and whether players get it on respawning |
 | `teleport.enabled` | `false` | Let everyone use `/graves tp`. Admins always can |
-| `teleport.cost-levels` | `5` | Levels that `/graves tp` costs |
+| `teleport.cost-levels` | `5` | Levels `/graves tp` costs |
+| `teleport.cost-money` | `0` | Money `/graves tp` costs. Needs Vault and an economy plugin |
+| `teleport.wait` | `0s` | Time to wait before the teleport |
+| `teleport.cancel-on-move`, `teleport.cancel-on-damage` | `true` | Call it off when the player moves or is hurt during the wait |
+| `teleport.cooldown` | `0s` | Time until the next teleport |
+| `pvp.on-death` | `grave` | When killed by another player. `drop`: no grave, the items fall as usual |
+| `pvp.killer-can-open` | `false` | The killer can open the grave without waiting |
+| `tiers` | none | Values for players with a permission, see below |
+
+### Other values for some players
+
+For VIPs and the like, add a name of your choice under `tiers` and give those players the permission `boundgrave.tier.<name>`, for example with LuckPerms. Operators do not have it by themselves.
+
+```yaml
+tiers:
+  vip:
+    expire-after: 2h
+    max-per-player: 10
+    teleport:
+      enabled: true
+      cost-levels: 0
+```
+
+A tier can have `expire-after`, `public-after`, `max-per-player` and everything under `teleport`. What you leave out is the same as for everyone else. A player with more than one permission gets the tier that comes first.
 
 To change messages, create `plugins/BoundGrave/lang/messages_en.properties` with only the ones you want to change.
 
@@ -103,7 +126,7 @@ Every change to the code is tried on real servers with bots: making graves, prot
 scripts/e2e-test.sh 1.20.6 1.21.11  # bot test on real servers (needs Node.js)
 ```
 
-Set `BOUNDPACK_JAR=/path/to/BoundPack.jar` to include the BoundPack test.
+Set `BOUNDPACK_JAR=/path/to/BoundPack.jar` to include the BoundPack test, and `VAULT_JAR` and `BALLAST_JAR` (Ballast Economy) to pay with money.
 
 ## License
 

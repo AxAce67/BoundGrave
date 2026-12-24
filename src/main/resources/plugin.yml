@@ -5,7 +5,7 @@ api-version: '1.20.6'
 description: Graves that keep a player's items and experience where they died.
 authors: [AxAce67]
 website: https://github.com/AxAce67/BoundGrave
-softdepend: [BoundPack]
+softdepend: [BoundPack, Vault, VaultUnlocked]
 
 commands:
   graves:

@@ -36,6 +36,25 @@ class GraveCodecTest {
     }
 
     @Test
+    void keepsTierAndKiller() {
+        GraveRecord g = sample(List.of(new byte[]{1, 2, 3}));
+        assertEquals(1, GraveCodec.encode(g)[0], "older versions can read graves without them");
+        UUID killer = UUID.randomUUID();
+        GraveRecord with = new GraveRecord(g.id(), g.owner(), g.ownerName(), g.world(), g.x(), g.y(), g.z(), g.createdAt(),
+                g.xp(), g.items(), "vip", killer);
+        for (GraveRecord r : new GraveRecord[]{with, with.later(5000), with.holding(List.of(), 0)}) {
+            GraveRecord back = GraveCodec.decode(GraveCodec.encode(r));
+            assertEquals("vip", back.tier());
+            assertEquals(killer, back.killer());
+            assertEquals(r.createdAt(), back.createdAt());
+            assertEquals(r.xp(), back.xp());
+        }
+        GraveRecord back = GraveCodec.decode(GraveCodec.encode(g));
+        assertEquals("", back.tier());
+        assertEquals(null, back.killer());
+    }
+
+    @Test
     void rejectsDamagedData() {
         byte[] good = GraveCodec.encode(sample(List.of(new byte[]{1, 2, 3})));
         byte[] future = good.clone();

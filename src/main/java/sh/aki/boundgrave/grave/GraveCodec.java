@@ -14,6 +14,8 @@ import java.util.UUID;
 public final class GraveCodec {
 
     static final int FORMAT = 1;
+    /** Also holds the tier and the killer. Only written when there is one, so older versions can read the rest. */
+    static final int FORMAT_EXTRA = 2;
     private static final int MAX_ITEMS = 65535;
 
     private GraveCodec() {
@@ -25,7 +27,15 @@ public final class GraveCodec {
         }
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (DataOutputStream out = new DataOutputStream(bytes)) {
-            out.writeByte(FORMAT);
+            boolean extra = !g.tier().isEmpty() || g.killer() != null;
+            out.writeByte(extra ? FORMAT_EXTRA : FORMAT);
+            if (extra) {
+                out.writeUTF(g.tier());
+                out.writeBoolean(g.killer() != null);
+                if (g.killer() != null) {
+                    uuid(out, g.killer());
+                }
+            }
             uuid(out, g.id());
             uuid(out, g.owner());
             out.writeUTF(g.ownerName());
@@ -50,9 +60,11 @@ public final class GraveCodec {
     public static GraveRecord decode(byte[] data) {
         try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(data))) {
             int format = in.readUnsignedByte();
-            if (format != FORMAT) {
+            if (format != FORMAT && format != FORMAT_EXTRA) {
                 throw new IllegalArgumentException("unknown grave format " + format);
             }
+            String tier = format == FORMAT_EXTRA ? in.readUTF() : "";
+            UUID killer = format == FORMAT_EXTRA && in.readBoolean() ? uuid(in) : null;
             UUID id = uuid(in);
             UUID owner = uuid(in);
             String name = in.readUTF();
@@ -77,7 +89,7 @@ public final class GraveCodec {
             if (in.available() > 0) {
                 throw new IllegalArgumentException("trailing data in grave");
             }
-            return new GraveRecord(id, owner, name, world, x, y, z, created, xp, List.copyOf(items));
+            return new GraveRecord(id, owner, name, world, x, y, z, created, xp, List.copyOf(items), tier, killer);
         } catch (IOException e) {
             throw new IllegalArgumentException("damaged grave data", e);
         }

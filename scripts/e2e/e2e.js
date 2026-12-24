@@ -1,12 +1,12 @@
 // End-to-end test: starts a real Paper server and lets mineflayer bots die and use graves.
 // Run it through scripts/e2e-test.sh, which prepares the server.
-// usage: node e2e.js <serverDir> <java> <botVersion> [withBoundPack]
+// usage: node e2e.js <serverDir> <java> <botVersion> [pack] [money]
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const mineflayer = require('mineflayer');
 const { Vec3 } = require('vec3');
-const [dir, java, version, withPack] = process.argv.slice(2);
+const [dir, java, version, withPack, withMoney] = process.argv.slice(2);
 const PORT = Number(process.env.E2E_PORT || 25640);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let server, log = '';
@@ -281,7 +281,79 @@ function setConfig(pairs) {
     g = await dieAway(bot, 'Tester');
     check('the grave block can be changed', !!g && await passed(`execute if block ${g.x} ${g.y} ${g.z} minecraft:mossy_cobblestone`));
 
-    other2.quit(); bot.quit(); await sleep(1000);
+    // 16. /graves tp for players: called off by moving, levels, the time between two
+    const moss = 'MOSSY_COBBLESTONE';
+    const heard = async (re, what, wait = 1500) => { told.length = 0; await what(); await sleep(wait); return told.find((l) => re.test(l)); };
+    const near = (g2) => { const at = other2.entity.position; return Math.abs(at.x - (g2.x + 0.5)) < 2.5 && Math.abs(at.z - (g2.z + 0.5)) < 2.5; };
+    const away = async (g2) => { cmd(`tp Other ${g2.x + 30} ${g2.y} ${g2.z}`); await sleep(1000); };
+    const levels = async () => { const l = await ask('xp query Other levels', /Other has (\d+) experience levels/); return l ? +l[1] : -1; };
+    fs.writeFileSync(cf, fs.readFileSync(cf, 'utf8').replace(/(teleport:\n  enabled: )false/, '$1true').replace(`block: ${moss}`, 'block: PLAYER_HEAD'));
+    setConfig({ 'cost-levels': '2', wait: '3s', cooldown: '10m' });
+    cmd('graves reload'); await sleep(500);
+    cmd('clear Other'); cmd('give Other flint 3'); await sleep(300);
+    g = await dieAway(other2, 'Other');
+    cmd('xp set Other 5 levels'); await away(g);
+    let line = await heard(/You moved/, async () => { other2.chat('/graves tp'); await sleep(1000); cmd(`tp Other ${g.x + 26} ${g.y} ${g.z}`); }, 4000);
+    check('moving calls the teleport off', !!line && !near(g) && (await levels()) === 5, `(told: ${told.join(' | ')})`);
+    line = await heard(/Teleported/, async () => other2.chat('/graves tp'), 4500);
+    check('players teleport after the wait and pay', !!line && near(g) && (await levels()) === 3, `(told: ${told.join(' | ')}, levels ${await levels()})`);
+    await away(g);
+    line = await heard(/You can teleport again in 9:/, async () => other2.chat('/graves tp'));
+    check('the next teleport has to wait', !!line && !near(g), `(told: ${told.join(' | ')})`);
+
+    // 17. money
+    setConfig({ 'cost-levels': '0', wait: '0s', cooldown: '0s', 'cost-money': '40' });
+    cmd('graves reload'); await sleep(500);
+    other2.quit(); await sleep(1500); // forgets nothing: the time to wait goes on
+    const other3 = await join('Third'); other3.on('messagestr', (m) => told.push(m));
+    cmd('clear Third'); cmd('give Third flint 2'); await sleep(300);
+    g = await dieAway(other3, 'Third');
+    const near3 = () => { const at = other3.entity.position; return Math.abs(at.x - (g.x + 0.5)) < 2.5 && Math.abs(at.z - (g.z + 0.5)) < 2.5; };
+    const away3 = async () => { cmd(`tp Third ${g.x + 30} ${g.y} ${g.z}`); await sleep(1000); };
+    await away3();
+    if (withMoney === 'money') {
+      cmd('ballast set Third 30'); await sleep(500);
+      line = await heard(/costs .*40.*You have .*30/, async () => other3.chat('/graves tp'));
+      check('too little money', !!line && !near3(), `(told: ${told.join(' | ')})`);
+      cmd('ballast set Third 100'); await sleep(500);
+      line = await heard(/You paid .*40/, async () => other3.chat('/graves tp'));
+      const balance = await heard(/60/, async () => other3.chat('/bal'));
+      check('money is taken once', !!line && near3() && !!balance, `(told: ${line}, ${told.join(' | ')})`);
+    } else {
+      line = await heard(/There is no way to pay/, async () => other3.chat('/graves tp'));
+      check('no free teleport without an economy plugin', !!line && !near3(), `(told: ${told.join(' | ')})`);
+    }
+
+    // 18. a tier: the test server gives everyone boundgrave.tier.vip, which means nothing until the config has it
+    fs.writeFileSync(cf, fs.readFileSync(cf, 'utf8').replace(/^tiers: \{\}/m, 'tiers:\n  vip:\n    expire-after: 3h\n    teleport:\n      cost-money: 0'));
+    cmd('graves reload'); await sleep(500);
+    cmd('clear Third'); cmd('give Third flint 2'); await sleep(300);
+    g = await dieAway(other3, 'Third');
+    const lasts = await ask('graves list Third', /(2:59:\d\d)/);
+    check('graves of a tier last longer', !!lasts, lasts ? `(${lasts[1]})` : '');
+    await away3();
+    line = await heard(/Teleported/, async () => other3.chat('/graves tp 2'));
+    check('a tier can teleport for free', !!line && near3(), `(told: ${told.join(' | ')})`);
+
+    // 19. killed by a player
+    const slain = async () => {
+      cmd('clear Third'); cmd('kill @e[type=item]'); cmd('give Third amethyst_shard 4'); await away3();
+      cmd('damage Third 1000 minecraft:player_attack by Tester'); await sleep(2500);
+    };
+    const count = async () => { const n = await ask('graves list Third', /Graves (\d+)/); return n ? +n[1] : 0; };
+    setConfig({ 'on-death': 'drop' }); cmd('graves reload'); await sleep(500);
+    const graves = await count();
+    line = await heard(/Tester killed you/, slain, 0);
+    check('no grave after PvP when it is off', !!line && (await count()) === graves && await passed(dropped('amethyst_shard')), `(told: ${told.join(' | ')})`);
+    setConfig({ 'on-death': 'grave', 'killer-can-open': 'true' }); cmd('graves reload'); cmd('deop Tester'); await sleep(500);
+    await slain();
+    g = await graveOf('Third');
+    cmd('clear Tester');
+    block = await goTo(bot, 'Tester', g);
+    await bot.activateBlock(block).catch(() => {}); await sleep(1200);
+    check('the killer can open the grave', (await itemsHeld('Tester', 'amethyst_shard')) === 4);
+
+    other3.quit(); bot.quit(); await sleep(1000);
     const errors = (log.match(/Exception|SEVERE|\[ERROR\]/g) || []).length;
     check('no errors in the log', errors === 0, `(${errors})`);
   } catch (e) {

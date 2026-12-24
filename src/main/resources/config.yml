@@ -57,3 +57,32 @@ teleport:
   enabled: false
   # Experience levels it costs.
   cost-levels: 5
+  # Money it costs. Needs Vault and an economy plugin. 0 = free. Levels and money can be asked for together.
+  cost-money: 0
+  # Time to wait before the teleport, e.g. 5s.
+  wait: 0s
+  # Whether moving or being hurt during the wait calls it off.
+  cancel-on-move: true
+  cancel-on-damage: true
+  # Time until the same player can teleport again, e.g. 10m.
+  cooldown: 0s
+
+# Players killed by another player.
+pvp:
+  # grave, or drop: no grave, the items fall as usual.
+  on-death: grave
+  # The killer can open the grave right away, without waiting for public-after.
+  killer-can-open: false
+
+# Other values for some players, for example VIPs. The name is up to you; give the players the permission
+# boundgrave.tier.<name>. Operators do not have it by themselves. With more than one, the first in this list counts.
+# What you leave out is as above. Possible: expire-after, public-after, max-per-player, and everything under teleport.
+#
+# tiers:
+#   vip:
+#     expire-after: 2h
+#     max-per-player: 10
+#     teleport:
+#       enabled: true
+#       cost-levels: 0
+tiers: {}

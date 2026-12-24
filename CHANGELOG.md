@@ -5,6 +5,9 @@ All notable changes to this project are documented here. Versions follow
 
 ## Unreleased
 
+- `/graves tp` can have a wait (`teleport.wait`), called off by moving or being hurt, a time between two teleports (`teleport.cooldown`) and a price in money (`teleport.cost-money`, through Vault). All are off by default
+- Tiers: players with the permission `boundgrave.tier.<name>` can have graves that last longer, more graves, and their own rules for `/graves tp`
+- Deaths by another player: `pvp.on-death: drop` makes no grave, and `pvp.killer-can-open` lets the killer open it right away
 - New look for the chat: a mark shows whether something worked, lists and help are easier to read, and commands can be clicked
 - The list of graves has buttons for the compass and for teleporting, and `/graves deaths` one for giving the items back
 - The Overworld, the Nether and the End are called by their names instead of `world`, `world_nether` and `world_the_end`

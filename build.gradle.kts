@@ -6,11 +6,14 @@ plugins {
 repositories {
     mavenCentral()
     maven("https://repo.papermc.io/repository/maven-public/")
+    maven("https://jitpack.io") { content { includeGroup("com.github.MilkBowl") } }
 }
 
 dependencies {
     // Oldest supported API, so nothing newer is used by accident.
     compileOnly("io.papermc.paper:paper-api:1.20.6-R0.1-SNAPSHOT")
+    // Optional: money for /graves tp (Ballast Economy, EssentialsX and others provide it).
+    compileOnly("com.github.MilkBowl:VaultAPI:1.7.1") { isTransitive = false }
 
     testImplementation("io.papermc.paper:paper-api:1.20.6-R0.1-SNAPSHOT")
     testImplementation(platform("org.junit:junit-bom:5.13.4"))

@@ -24,9 +24,9 @@
 - お墓を右クリックすると、アイテムと経験値がすべて戻ります。防具は空いていれば自動で装備され、持ちきれない分はお墓に残ります
 - しゃがんで右クリックすると、取り出さずに中身を見られます。お墓を壊すと、中身がその場に落ちます
 - 最初の 15 分は持ち主だけが開けられ、そのあとは誰でも開けられます。30 分で期限が切れ、中身が落ちます。どちらの時間も変えられます
-- 爆発、ピストン、水や溶岩、モブでは壊れません。サーバーを再起動しても残ります
-- 溶岩や水の中、奈落で死んだときは、近くの空いた場所に立ちます。WorldGuard などで本人が建築できない場所も、なるべく避けます
-- 生き返ると、お墓の場所を指すコンパスを受け取ります。経験値レベルを払ってお墓へ飛ぶ `/graves tp` も使えます（初期設定はオフ）
+- 爆発、ピストン、水や溶岩、モブでは壊れません。サーバーを再起動しても残ります。溶岩や水の中、奈落で死んだときは、近くの空いた場所に立ちます。WorldGuard などで本人が建築できない場所も、なるべく避けます
+- 生き返ると、お墓の場所を指すコンパスを受け取ります。お墓へ移動する `/graves tp` も使えます（初期設定はオフ）。待ち時間、続けて使えない時間、料金（レベルとお金）を決められます
+- 権限を持つ人だけ、お墓が長く残る、無料で移動できる、などの差をつけられます。他のプレイヤーに倒されたときにお墓を作らない設定や、倒した人が開けられる設定もあります
 - 管理者は、死んだときに持っていたものを見て、本人に返せます
 - [BoundPack](https://github.com/AxAce67/BoundPack) を `on-death: drop` で使うと、バックパックの中身もお墓に入ります
 
@@ -43,14 +43,14 @@ keepInventory が有効なワールドでは、アイテムを落とさないの
 |---|---|---|
 | `/graves` | `boundgrave.use` | 自分のお墓の座標と残り時間 |
 | `/graves compass [番号]` | `boundgrave.use` | お墓を指すコンパスを受け取る（番号を省くと一番新しいお墓） |
-| `/graves tp [番号]` | `boundgrave.use` | 自分のお墓にテレポート（`teleport.enabled` のとき。レベルを消費） |
+| `/graves tp [番号]` | `boundgrave.use` | 自分のお墓にテレポート（`teleport.enabled` のとき） |
 | `/graves tp <プレイヤー> [番号]` | `boundgrave.admin` | 他のプレイヤーのお墓にテレポート |
 | `/graves list <プレイヤー>` | `boundgrave.admin` | 他のプレイヤーのお墓 |
 | `/graves deaths <プレイヤー>` | `boundgrave.admin` | 最近死んだときの持ち物 |
 | `/graves restore <プレイヤー> <番号>` | `boundgrave.admin` | その持ち物と経験値を戻す（相手がオンラインのとき） |
 | `/graves reload` | `boundgrave.admin` | 設定とメッセージを再読み込み |
 
-`boundgrave.use`（全員）があると、死んだときにお墓ができます。`boundgrave.admin`（OP）は、どのお墓でも開けたり壊したりできます。
+`boundgrave.use`（全員）があると、死んだときにお墓ができます。`boundgrave.admin`（OP）は、どのお墓でも開けたり壊したりできます。管理者の移動は無料で、待ち時間もありません。
 
 ## 設定
 
@@ -76,6 +76,29 @@ keepInventory が有効なワールドでは、アイテムを落とさないの
 | `compass.enabled`、`compass.on-respawn` | `true` | コンパスを使うか、生き返ったときに渡すか |
 | `teleport.enabled` | `false` | `/graves tp` を全員が使えるようにする。管理者はいつでも使える |
 | `teleport.cost-levels` | `5` | `/graves tp` で払うレベル |
+| `teleport.cost-money` | `0` | `/graves tp` で払うお金。Vault と経済プラグインが必要 |
+| `teleport.wait` | `0s` | 移動するまでの待ち時間 |
+| `teleport.cancel-on-move`、`teleport.cancel-on-damage` | `true` | 待っている間に動いたとき、ダメージを受けたときに中止するか |
+| `teleport.cooldown` | `0s` | 次に移動できるまでの時間 |
+| `pvp.on-death` | `grave` | 他のプレイヤーに倒されたとき。`drop` ならお墓を作らず、アイテムはその場に落ちる |
+| `pvp.killer-can-open` | `false` | 倒した人が、待たずにお墓を開けられるようにする |
+| `tiers` | なし | 権限を持つ人だけに使う値（下で説明） |
+
+### 一部の人だけ値を変える
+
+VIP などに違う値を使うには、`tiers` に好きな名前で書き、その人に権限 `boundgrave.tier.<名前>` を渡します。権限は LuckPerms などで渡してください。OP でも、渡さなければ付きません。
+
+```yaml
+tiers:
+  vip:
+    expire-after: 2h
+    max-per-player: 10
+    teleport:
+      enabled: true
+      cost-levels: 0
+```
+
+書けるのは `expire-after`、`public-after`、`max-per-player` と、`teleport` の中の項目です。書かなかった項目は、他の人と同じ値になります。2 つ以上の権限を持つ人には、先に書いたほうを使います。
 
 メッセージを変えるには、`plugins/BoundGrave/lang/messages_ja.properties` を作り、変えたいものだけを書きます。
 
@@ -103,7 +126,7 @@ keepInventory が有効なワールドでは、アイテムを落とさないの
 scripts/e2e-test.sh 1.20.6 1.21.11  # 実サーバーとボットでテスト（Node.js が必要）
 ```
 
-`BOUNDPACK_JAR=/path/to/BoundPack.jar` を指定すると、BoundPack との連携もテストします。
+`BOUNDPACK_JAR=/path/to/BoundPack.jar` を指定すると、BoundPack との連携もテストします。`VAULT_JAR` と `BALLAST_JAR`（Ballast Economy）を指定すると、お金の支払いもテストします。
 
 ## ライセンス
 

@@ -153,7 +153,7 @@ public final class Graves implements Listener {
 
     /** Seconds until the grave expires, or {@link Durations#NEVER}. */
     public long secondsLeft(Grave g) {
-        long expire = config().expireSeconds();
+        long expire = config().tier(g.record.tier()).expireSeconds();
         if (expire == Durations.NEVER) {
             return Durations.NEVER;
         }
@@ -161,7 +161,7 @@ public final class Graves implements Listener {
     }
 
     private long secondsUntilPublic(Grave g) {
-        long after = config().publicAfterSeconds();
+        long after = config().tier(g.record.tier()).publicAfterSeconds();
         if (after == Durations.NEVER) {
             return Durations.NEVER;
         }
@@ -169,7 +169,8 @@ public final class Graves implements Listener {
     }
 
     private boolean mayOpen(Player p, Grave g) {
-        return p.getUniqueId().equals(g.record.owner()) || p.hasPermission("boundgrave.admin") || secondsUntilPublic(g) == 0;
+        return p.getUniqueId().equals(g.record.owner()) || p.hasPermission("boundgrave.admin") || secondsUntilPublic(g) == 0
+                || config().pvp().killerCanOpen() && p.getUniqueId().equals(g.record.killer());
     }
 
     /** Last, so that a plugin that cancels the death or keeps some of the items has had its say. */
@@ -190,6 +191,13 @@ public final class Graves implements Listener {
                 || config().disabledWorlds().contains(player.getWorld().getName().toLowerCase(Locale.ROOT))) {
             return;
         }
+        Player killer = player.getKiller() == player ? null : player.getKiller();
+        if (killer != null && !config().pvp().grave()) {
+            if (config().deathMessage() && !all.isEmpty()) {
+                plugin.messages().send(player, "grave.pvp-drop", killer.getName());
+            }
+            return;
+        }
         List<ItemStack> items = all.stream().filter(i -> !ignored(i)).toList();
         int xp = switch (config().xp()) {
             case DROPPED -> event.getDroppedExp();
@@ -208,7 +216,8 @@ public final class Graves implements Listener {
         Block block = spot.get();
         GraveRecord record = new GraveRecord(UUID.randomUUID(), player.getUniqueId(), player.getName(),
                 block.getWorld().getUID(), block.getX(), block.getY(), block.getZ(), System.currentTimeMillis(), xp,
-                items.stream().map(ItemStack::serializeAsBytes).toList());
+                items.stream().map(ItemStack::serializeAsBytes).toList(), config().tierFor(player::hasPermission).name(),
+                killer == null ? null : killer.getUniqueId());
         try {
             store.save(record);
         } catch (IOException | IllegalArgumentException e) {
@@ -245,7 +254,7 @@ public final class Graves implements Listener {
             return;
         }
         GraveRecord at = f.grave().record;
-        trimOldGraves(player.getUniqueId());
+        trimOldGraves(player);
         // The death is now in the grave file; save the emptied inventory too, so a crash cannot restore both.
         plugin.getServer().getScheduler().runTask(plugin, () -> {
             if (player.isOnline()) {
@@ -255,6 +264,10 @@ public final class Graves implements Listener {
         if (config().deathMessage()) {
             plugin.messages().send(player, "grave.created", at.x(), at.y(), at.z(),
                     plugin.messages().world(player, player.getWorld()));
+        }
+        Player killer = at.killer() == null ? null : Bukkit.getPlayer(at.killer());
+        if (killer != null && config().pvp().killerCanOpen()) {
+            plugin.messages().send(killer, "grave.killer", player.getName(), at.x(), at.y(), at.z());
         }
     }
 
@@ -350,12 +363,12 @@ public final class Graves implements Listener {
         return faces[(i + 8) % 16];
     }
 
-    private void trimOldGraves(UUID owner) {
-        int max = config().maxPerPlayer();
+    private void trimOldGraves(Player owner) {
+        int max = config().tierFor(owner::hasPermission).maxPerPlayer();
         if (max <= 0) {
             return;
         }
-        List<Grave> own = of(owner);
+        List<Grave> own = of(owner.getUniqueId());
         for (int i = 0; i < own.size() - max; i++) {
             expire(own.get(i));
         }
@@ -413,8 +426,7 @@ public final class Graves implements Listener {
 
     private void keepOnly(Grave g, List<ItemStack> items) {
         GraveRecord r = g.record;
-        GraveRecord updated = new GraveRecord(r.id(), r.owner(), r.ownerName(), r.world(), r.x(), r.y(), r.z(),
-                r.createdAt(), 0, items.stream().map(ItemStack::serializeAsBytes).toList());
+        GraveRecord updated = r.holding(items.stream().map(ItemStack::serializeAsBytes).toList(), 0);
         write(r.id(), updated);
         g.record = updated;
         g.items.clear();
@@ -578,8 +590,7 @@ public final class Graves implements Listener {
         }
         for (Grave g : byPos.values()) {
             GraveRecord r = g.record;
-            g.record = new GraveRecord(r.id(), r.owner(), r.ownerName(), r.world(), r.x(), r.y(), r.z(),
-                    r.createdAt() + stopped, r.xp(), r.items());
+            g.record = r.later(stopped);
             write(r.id(), g.record);
         }
     }

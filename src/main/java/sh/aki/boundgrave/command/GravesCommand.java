@@ -2,11 +2,8 @@ package sh.aki.boundgrave.command;
 
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
-import org.bukkit.Location;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.World;
-import org.bukkit.block.Block;
-import org.bukkit.block.BlockFace;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
@@ -14,6 +11,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import sh.aki.boundgrave.BoundGravePlugin;
 import sh.aki.boundgrave.config.Durations;
+import sh.aki.boundgrave.config.PluginConfig;
 import sh.aki.boundgrave.grave.GraveRecord;
 import sh.aki.boundgrave.grave.Graves;
 import sh.aki.boundgrave.i18n.Messages;
@@ -99,11 +97,10 @@ public final class GravesCommand implements TabExecutor {
 
     /** What can be done with a grave of the list: only what this player may do on this server. */
     private Component buttons(CommandSender sender, int number, String owner) {
-        if (!(sender instanceof Player)) {
+        if (!(sender instanceof Player player)) {
             return Component.empty();
         }
         Messages m = plugin.messages();
-        boolean admin = sender.hasPermission(ADMIN);
         if (owner != null) {
             return m.get(sender, "button.tp-other", number, owner);
         }
@@ -111,9 +108,9 @@ public final class GravesCommand implements TabExecutor {
         if (plugin.settings().compass().enabled()) {
             all = all.append(m.get(sender, "button.compass", number)).append(Component.space());
         }
-        int cost = admin ? 0 : plugin.settings().teleport().costLevels();
-        if (admin || plugin.settings().teleport().enabled()) {
-            all = all.append(m.get(sender, cost > 0 ? "button.tp-cost" : "button.tp", number, cost));
+        if (mayTeleport(sender)) {
+            String cost = sender.hasPermission(ADMIN) ? "" : plugin.teleports().cost(player, terms(player));
+            all = all.append(m.get(sender, cost.isEmpty() ? "button.tp" : "button.tp-cost", number, cost));
         }
         return all;
     }
@@ -126,6 +123,7 @@ public final class GravesCommand implements TabExecutor {
             return;
         }
         boolean admin = player.hasPermission(ADMIN);
+        PluginConfig.Teleport terms = terms(player);
         String target = player.getName();
         String number = args.length >= 2 ? args[1] : null;
         if (args.length >= 2 && !args[1].matches("\\d+")) {
@@ -135,7 +133,7 @@ public final class GravesCommand implements TabExecutor {
             }
             target = args[1];
             number = args.length >= 3 ? args[2] : null;
-        } else if (!admin && !plugin.settings().teleport().enabled()) {
+        } else if (!admin && !terms.enabled()) {
             m.send(player, "tp.disabled");
             return;
         }
@@ -144,45 +142,20 @@ public final class GravesCommand implements TabExecutor {
         if (g == null) {
             return;
         }
-        int cost = admin ? 0 : plugin.settings().teleport().costLevels();
-        if (player.getLevel() < cost) {
-            m.send(player, "tp.too-expensive", cost);
-            return;
-        }
-        Location at = plugin.graves().location(g);
-        if (at == null) {
-            m.send(player, "tp.no-world");
-            return;
-        }
-        at = standBy(at);
-        at.setYaw(player.getLocation().getYaw());
-        at.setPitch(player.getLocation().getPitch());
-        if (player.teleport(at)) {
-            player.setLevel(player.getLevel() - cost);
-            m.send(player, cost > 0 ? "tp.done" : "tp.done-free", cost);
+        if (admin) {
+            plugin.teleports().now(player, g);
+        } else {
+            plugin.teleports().request(player, g, terms);
         }
     }
 
-    /** On top of the grave, or beside it when a ceiling is in the way. */
-    private static Location standBy(Location grave) {
-        Location top = grave.clone().add(0, 1, 0);
-        if (fits(top)) {
-            return top;
-        }
-        for (int dy = 0; dy >= -1; dy--) {
-            for (int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}}) {
-                Location side = grave.clone().add(d[0], dy, d[1]);
-                if (fits(side) && side.clone().subtract(0, 1, 0).getBlock().isSolid()) {
-                    return side;
-                }
-            }
-        }
-        return top;
+    private PluginConfig.Teleport terms(Player player) {
+        return plugin.settings().tierFor(player::hasPermission).teleport();
     }
 
-    private static boolean fits(Location feet) {
-        Block b = feet.getBlock();
-        return b.isPassable() && !b.isLiquid() && b.getRelative(BlockFace.UP).isPassable();
+    /** Whether to offer {@code /graves tp} for one's own graves. */
+    private boolean mayTeleport(CommandSender sender) {
+        return sender.hasPermission(ADMIN) || sender instanceof Player p && terms(p).enabled();
     }
 
     private UUID uuidOf(String name) {
@@ -314,8 +287,9 @@ public final class GravesCommand implements TabExecutor {
         if (plugin.settings().compass().enabled()) {
             m.send(sender, "help.compass");
         }
-        if (plugin.settings().teleport().enabled()) {
-            m.send(sender, "help.tp", plugin.settings().teleport().costLevels());
+        if (mayTeleport(sender)) {
+            String cost = sender instanceof Player p && !p.hasPermission(ADMIN) ? plugin.teleports().cost(p, terms(p)) : "";
+            m.send(sender, cost.isEmpty() ? "help.tp" : "help.tp-cost", cost);
         }
         if (sender.hasPermission(ADMIN)) {
             m.send(sender, "help.tp-other");
@@ -331,7 +305,7 @@ public final class GravesCommand implements TabExecutor {
         List<String> options = new ArrayList<>();
         if (args.length == 1) {
             options.addAll(List.of("help", "compass"));
-            if (plugin.settings().teleport().enabled() || sender.hasPermission(ADMIN)) {
+            if (mayTeleport(sender)) {
                 options.add("tp");
             }
             if (sender.hasPermission(ADMIN)) {

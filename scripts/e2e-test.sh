@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs the bot test (scripts/e2e/e2e.js) against real Paper servers.
-# Set BOUNDPACK_JAR=/path/to/BoundPack.jar to also test that backpack contents go into graves.
+# Set BOUNDPACK_JAR=/path/to/BoundPack.jar to also test that backpack contents go into graves, and
+# VAULT_JAR and BALLAST_JAR (Ballast Economy) to pay for /graves tp with money.
 #
 #   ./gradlew build && scripts/e2e-test.sh 1.20.6 1.21.11 26.1.2
 #
@@ -65,12 +66,16 @@ for V in "$@"; do
   cp "$PLUGIN_JAR" "$DIR/plugins/"
   PACK=""
   if [ -f "${BOUNDPACK_JAR:-}" ]; then cp "$BOUNDPACK_JAR" "$DIR/plugins/"; PACK=pack; fi
+  MONEY=""
+  if [ -f "${VAULT_JAR:-}" ] && [ -f "${BALLAST_JAR:-}" ]; then cp "$VAULT_JAR" "$BALLAST_JAR" "$DIR/plugins/"; MONEY=money; fi
+  # Everyone has the tier vip, which the config only gets during the test.
+  printf 'boundgrave.test:\n  default: true\n  children:\n    boundgrave.tier.vip: true\n' >"$DIR/permissions.yml"
   echo "eula=true" >"$DIR/eula.txt"
   # Flat and without mobs: on natural land, hills, water and animals moved the bots and hid drops.
   printf 'online-mode=false\nserver-port=%s\nview-distance=3\nsimulation-distance=3\nspawn-protection=0\nallow-flight=true\nlevel-type=minecraft\\:flat\ngenerate-structures=false\nspawn-monsters=false\n' "${E2E_PORT:-25640}" \
     >"$DIR/server.properties"
   echo "[$V]"
-  if node "$ROOT/scripts/e2e/e2e.js" "$DIR" "$JAVA" "$(bot_version "$V")" "$PACK" 2>/dev/null | grep -E '^(PASS|FAIL|ALL PASSED|[0-9]+ FAILED)' \
+  if node "$ROOT/scripts/e2e/e2e.js" "$DIR" "$JAVA" "$(bot_version "$V")" "$PACK" "$MONEY" 2>/dev/null | grep -E '^(PASS|FAIL|ALL PASSED|[0-9]+ FAILED)' \
       | tee "$DIR/result.txt" | sed 's/^/  /' && grep -q 'ALL PASSED' "$DIR/result.txt"; then
     echo "[$V] PASS"
   else
