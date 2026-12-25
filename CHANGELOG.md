@@ -3,6 +3,13 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Fixed
+
+- When another plugin did not let the menu of `/graves` open, screens the player opened later could close by themselves
+- Asking for a compass to a grave in a world that is not loaded answered that the inventory is full
+
 ## 0.4.0 - 2026-12-25
 
 ### Added

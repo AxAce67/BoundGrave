@@ -251,7 +251,7 @@ public final class GravesCommand implements TabExecutor {
         }
         Graves.Grave g = pick(sender, plugin.graves().of(player.getUniqueId()), args.length >= 2 ? args[1] : null, null);
         if (g != null && !plugin.compasses().give(player, g)) {
-            m.send(player, "compass.full");
+            m.send(player, plugin.graves().location(g) == null ? "tp.no-world" : "compass.full");
         }
     }
 

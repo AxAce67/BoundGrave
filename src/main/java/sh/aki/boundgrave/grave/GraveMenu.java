@@ -66,7 +66,10 @@ public final class GraveMenu implements Listener {
         view.inventory = Bukkit.createInventory(view, view.shown.length, plugin.messages().get(player, "menu.title"));
         fill(view, graves);
         player.openInventory(view.inventory);
-        open.add(view);
+        // Another plugin may not have allowed it; the menu must not close other screens later then.
+        if (view.inventory.getViewers().contains(player)) {
+            open.add(view);
+        }
     }
 
     /** Called every second: the time left goes on, and graves come and go. */
@@ -191,7 +194,7 @@ public final class GraveMenu implements Listener {
         } else if (!right) {
             plugin.teleports().to(player, g);
         } else if (!plugin.compasses().give(player, g)) {
-            plugin.messages().send(player, "compass.full");
+            plugin.messages().send(player, plugin.graves().location(g) == null ? "tp.no-world" : "compass.full");
         }
     }
 
