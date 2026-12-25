@@ -45,7 +45,7 @@ final class Updates implements Listener {
     }
 
     private void check() {
-        if (!plugin.settings().updateCheck()) {
+        if (!plugin.getConfig().getBoolean("update-check", true)) {
             return;
         }
         HttpRequest request = HttpRequest.newBuilder(URI.create(SITE + "/api/v1/projects/boundgrave/latest?on=paper&mc="
@@ -66,7 +66,8 @@ final class Updates implements Listener {
         }
         newer = version;
         told.clear();
-        plugin.getLogger().info("BoundGrave " + version + " is out (this is " + current + "): " + page("en"));
+        plugin.getLogger().info("BoundGrave " + version + " is out (this is " + current
+                + "): https://shelf.aki.sh/en/p/boundgrave/v/" + version);
         Bukkit.getOnlinePlayers().forEach(this::tell);
     }
 
@@ -78,13 +79,9 @@ final class Updates implements Listener {
     }
 
     private void tell(Player p) {
-        if (plugin.settings().updateCheck() && p.isOnline() && p.hasPermission("boundgrave.admin") && told.add(p.getUniqueId())) {
-            plugin.messages().send(p, "update.new", newer, current, page(plugin.messages().languageOf(p)));
+        if (plugin.getConfig().getBoolean("update-check", true) && p.isOnline() && p.hasPermission("boundgrave.admin") && told.add(p.getUniqueId())) {
+            plugin.messages().send(p, "update.new", newer, current);
         }
-    }
-
-    private String page(String language) {
-        return "https://shelf.aki.sh/" + (language.equals("ja") ? "" : "en/") + "p/boundgrave/v/" + newer;
     }
 
     /** Whether {@code a} is a version, and a later one than {@code b}. */
