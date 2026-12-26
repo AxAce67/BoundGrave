@@ -4,7 +4,7 @@ When a player dies, a grave with their head appears on the spot. Their items and
 
 ### Get your items back
 
-![A grave, with what is in it and the time left](https://shelf.aki.sh/media/33b9367ee60f2506e9dd78995e92de056999b7a74a06b3ba555476f0b374c6f1)
+![A grave, with what is in it and the time left](../images/grave.webp)
 
 Right-click the grave to get everything back. Armour goes on if the slot is free, and what does not fit stays in the grave. Above the grave you can see how much is in it and the time left.
 
