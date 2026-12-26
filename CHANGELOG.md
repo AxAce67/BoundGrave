@@ -3,6 +3,12 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## 0.4.2 - 2026-12-27
+
+### Fixed
+
+- The head of a grave faced away from whoever walked up to it. It now shows its face. Graves that already stand stay as they are
+
 ## 0.4.1 - 2026-12-25
 
 ### Fixed
