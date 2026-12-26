@@ -70,7 +70,7 @@ async function itemsHeld(name, item) {
 let deaths = 0;
 async function dieAway(bot, name) {
   const n = deaths++;
-  cmd(`tp ${name} ${(n % 6) * 6 - 15} ${Math.floor(bot.entity.position.y)} ${16 + Math.floor(n / 6) * 6}`); await sleep(1000);
+  cmd(`tp ${name} ${(n % 6) * 6 - 15} ${Math.floor(bot.entity.position.y)} ${16 + Math.floor(n / 6) * 6} 0 0`); await sleep(1000);
   cmd(`kill ${name}`); await sleep(2500);
   return graveOf(name);
 }
@@ -104,6 +104,8 @@ function setConfig(pairs) {
     check('a grave is made on death', !!g && g.items === 6, g ? `(${g.items} items at ${g.x} ${g.y} ${g.z})` : '');
     if (!g) throw new Error('no grave');
     check('the grave is a head block', await passed(`execute if block ${g.x} ${g.y} ${g.z} minecraft:player_head`));
+    // Tester looked south, so whoever follows from the north sees the face (a head turned by 0 looks north).
+    check('the head looks at whoever walks up to it', await passed(`execute if block ${g.x} ${g.y} ${g.z} minecraft:player_head[rotation=0]`));
     const stray = await ask(dropped('diamond'), /Count: (\d+)/);
     check('nothing dropped on the ground', !stray, stray ? `(${stray[1]} item entities)` : '');
     check('a hologram shows above it', await passed('execute if entity @e[type=text_display]'));

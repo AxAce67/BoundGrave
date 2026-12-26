@@ -350,7 +350,8 @@ public final class Graves implements Listener {
     private void placeHead(Grave g, Block block, float yaw) {
         block.setType(graveBlock(), false);
         if (block.getBlockData() instanceof Rotatable r) {
-            r.setRotation(facing(yaw));
+            // A head looks away from the side its rotation names; signs and banners look towards it.
+            r.setRotation(facing(block.getState() instanceof Skull ? yaw + 180 : yaw));
             block.setBlockData(r, false);
         }
         if (block.getState() instanceof Skull skull) {
@@ -365,7 +366,7 @@ public final class Graves implements Listener {
                 BlockFace.NORTH, BlockFace.NORTH_NORTH_EAST, BlockFace.NORTH_EAST, BlockFace.EAST_NORTH_EAST,
                 BlockFace.EAST, BlockFace.EAST_SOUTH_EAST, BlockFace.SOUTH_EAST, BlockFace.SOUTH_SOUTH_EAST};
         int i = Math.round(((yaw % 360) + 360) % 360 / 22.5f) % 16;
-        // The head faces the direction the player came from, toward whoever walks up to it.
+        // The way the player came from, toward whoever walks up to the grave.
         return faces[(i + 8) % 16];
     }
 
