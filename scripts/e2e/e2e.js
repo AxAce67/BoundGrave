@@ -70,7 +70,7 @@ async function itemsHeld(name, item) {
 let deaths = 0;
 async function dieAway(bot, name) {
   const n = deaths++;
-  cmd(`tp ${name} ${(n % 6) * 6 - 15} ${Math.floor(bot.entity.position.y)} ${16 + Math.floor(n / 6) * 6} 0 0`); await sleep(1000);
+  cmd(`tp ${name} ${(n % 6) * 6 - 15} ${Math.floor(bot.entity.position.y)} ${16 + Math.floor(n / 6) * 6} 90 0`); await sleep(1000);
   cmd(`kill ${name}`); await sleep(2500);
   return graveOf(name);
 }
@@ -104,8 +104,8 @@ function setConfig(pairs) {
     check('a grave is made on death', !!g && g.items === 6, g ? `(${g.items} items at ${g.x} ${g.y} ${g.z})` : '');
     if (!g) throw new Error('no grave');
     check('the grave is a head block', await passed(`execute if block ${g.x} ${g.y} ${g.z} minecraft:player_head`));
-    // Tester looked south, so whoever follows from the north sees the face (a head turned by 0 looks north).
-    check('the head looks at whoever walks up to it', await passed(`execute if block ${g.x} ${g.y} ${g.z} minecraft:player_head[rotation=0]`));
+    // Tester looked west, so whoever follows from the east sees the face (a head turned by 4 looks east).
+    check('the head looks at whoever walks up to it', await passed(`execute if block ${g.x} ${g.y} ${g.z} minecraft:player_head[rotation=4]`));
     const stray = await ask(dropped('diamond'), /Count: (\d+)/);
     check('nothing dropped on the ground', !stray, stray ? `(${stray[1]} item entities)` : '');
     check('a hologram shows above it', await passed('execute if entity @e[type=text_display]'));
@@ -115,7 +115,7 @@ function setConfig(pairs) {
     const still1 = await graveOf('Tester');
     check('dying again with only the compass makes no new grave', !!first && !!still1 && still1.x === first.x && still1.z === first.z && still1.items === first.items);
     cmd(`setblock ${g.x} ${g.y} ${g.z} minecraft:air`); await sleep(2500);
-    check('a grave block that was removed comes back', await passed(`execute if block ${g.x} ${g.y} ${g.z} minecraft:player_head`));
+    check('a grave block that was removed comes back, facing the same way', await passed(`execute if block ${g.x} ${g.y} ${g.z} minecraft:player_head[rotation=4]`));
 
     // 2. another player cannot open or break it
     let block = await goTo(other, 'Other', g);

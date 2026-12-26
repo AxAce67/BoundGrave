@@ -8,6 +8,7 @@ All notable changes to this project are documented here. Versions follow
 ### Fixed
 
 - The head of a grave faced away from whoever walked up to it. It now shows its face. Graves that already stand stay as they are
+- A grave block that was put back, or changed in the config, turned to a fixed side. It now faces the way it did before
 
 ## 0.4.1 - 2026-12-25
 

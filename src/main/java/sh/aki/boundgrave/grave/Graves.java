@@ -74,6 +74,8 @@ public final class Graves implements Listener {
         GraveRecord record;
         final List<ItemStack> items;
         TextDisplay display;
+        /** The side it faces, so that a block put back faces the same way; null until its block was seen. */
+        BlockFace looks;
 
         Grave(GraveRecord record, List<ItemStack> items) {
             this.record = record;
@@ -237,7 +239,8 @@ public final class Graves implements Listener {
             event.setDroppedExp(0);
         }
         byPos.put(g.pos(), g);
-        placeHead(g, block, player.getLocation().getYaw());
+        g.looks = facing(player.getLocation().getYaw());
+        placeHead(g, block);
         showDisplay(g, block.getWorld());
     }
 
@@ -347,16 +350,23 @@ public final class Graves implements Listener {
         return b.getType() == Material.PLAYER_HEAD || b.getType() == graveBlock();
     }
 
-    private void placeHead(Grave g, Block block, float yaw) {
+    private void placeHead(Grave g, Block block) {
         block.setType(graveBlock(), false);
         if (block.getBlockData() instanceof Rotatable r) {
-            // A head looks away from the side its rotation names; signs and banners look towards it.
-            r.setRotation(facing(block.getState() instanceof Skull ? yaw + 180 : yaw));
+            BlockFace looks = g.looks == null ? BlockFace.SOUTH : g.looks;
+            r.setRotation(block.getState() instanceof Skull ? looks.getOppositeFace() : looks);
             block.setBlockData(r, false);
         }
         if (block.getState() instanceof Skull skull) {
             skull.setOwningPlayer(Bukkit.getOfflinePlayer(g.record.owner()));
             skull.update(true, false);
+        }
+    }
+
+    /** A head looks away from the side its rotation names; signs and banners look towards it. */
+    private static void rememberSide(Grave g, Block block) {
+        if (g.looks == null && block.getBlockData() instanceof Rotatable r) {
+            g.looks = block.getState() instanceof Skull ? r.getRotation().getOppositeFace() : r.getRotation();
         }
     }
 
@@ -575,7 +585,8 @@ public final class Graves implements Listener {
             if (w != null) {
                 Block b = w.getBlockAt(g.record.x(), g.record.y(), g.record.z());
                 if (b.getType() == before) {
-                    placeHead(g, b, 0);
+                    rememberSide(g, b);
+                    placeHead(g, b);
                 }
             }
         }
@@ -614,8 +625,10 @@ public final class Graves implements Listener {
     /** The head may be missing if the world was not saved after the grave was made. */
     private void restore(Grave g, World w) {
         Block b = w.getBlockAt(g.record.x(), g.record.y(), g.record.z());
-        if (!isGraveBlock(b) && (b.isEmpty() || b.isReplaceable())) {
-            placeHead(g, b, 0);
+        if (isGraveBlock(b)) {
+            rememberSide(g, b);
+        } else if (b.isEmpty() || b.isReplaceable()) {
+            placeHead(g, b);
         }
         showDisplay(g, w);
     }
