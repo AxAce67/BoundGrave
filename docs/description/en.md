@@ -4,19 +4,19 @@ When you die, a grave marked with your character’s head holds your items and e
 
 ### From respawn to wearing your armour again
 
-![Following the compass, inspecting the grave and getting the chestplate back](../images/grave.gif)
+![Following the compass, inspecting the grave and getting the chestplate back](../images/grave-en.gif)
 
 Follow the compass back after respawning. Right-click the grave while standing to collect your gear. Here the chestplate goes straight into the empty armour slot.
 
 ### When your inventory is full
 
-![Checking the contents before collecting gear](../images/recover.gif)
+![Checking the contents before collecting gear](../images/recover-en.gif)
 
 Sneak and right-click to look inside. Items that do not fit stay in the grave, so make room and right-click again while standing. Breaking the grave drops the remaining items on the ground.
 
 ### Find your graves
 
-![The menu with your graves](../images/graves.webp)
+![The menu with your graves](../images/graves-en.webp)
 
 `/graves` shows where your graves are, the time left and how much is in each one. Right-click one for a compass that points to it.
 

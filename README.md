@@ -43,7 +43,7 @@ In worlds with keepInventory nothing is dropped, so there are no graves.
 2. Right-click the grave in the list to get a replacement compass. For your newest grave, run `/graves compass`.
 3. At the grave, sneak and right-click to check the contents. Stand up and right-click to collect them.
 
-![Checking the grave and recovering armour](docs/images/recover.gif)
+![Checking the grave and recovering armour](docs/images/recover-en.gif)
 
 ### From respawn to wearing your armour again
 
@@ -54,7 +54,7 @@ This grave held 13 items and 56 XP. Anything that does not fit stays in the grav
 <details>
 <summary>Watch · From respawn to wearing your armour again</summary>
 
-![Following the compass, inspecting the grave and getting the chestplate back](docs/images/grave.gif)
+![Following the compass, inspecting the grave and getting the chestplate back](docs/images/grave-en.gif)
 
 </details>
 
