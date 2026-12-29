@@ -64,4 +64,69 @@ class GraveCodecTest {
             assertThrows(IllegalArgumentException.class, () -> GraveCodec.decode(bad));
         }
     }
+
+    @Test
+    void deathJournalRequiresReceiptBeforeMakingGrave(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir)
+            throws Exception {
+        GraveStore store = new GraveStore(dir, java.util.logging.Logger.getAnonymousLogger());
+        GraveRecord g = sample(List.of(new byte[]{4}));
+        var death = new GraveChange(UUID.randomUUID(), g.owner(), null, g);
+        store.prepare(death);
+        assertEquals(0, store.loadAll().size());
+        store.finish(store.pending().getFirst(), false);
+        assertEquals(0, store.loadAll().size());
+        store.prepare(death);
+        store.finish(store.pending().getFirst(), true);
+        assertEquals(42, store.loadAll().getFirst().xp());
+        assertEquals(0, store.pending().size());
+    }
+
+    @Test
+    void interruptedCollectionReconcilesItemsAndXp(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir)
+            throws Exception {
+        GraveRecord g = sample(List.of(new byte[]{1}, new byte[]{2}));
+        var log = java.util.logging.Logger.getAnonymousLogger();
+        for (boolean partial : List.of(true, false)) {
+            for (boolean received : List.of(true, false)) {
+                var store = new GraveStore(dir, log);
+                store.save(g);
+                var change = new GraveChange(UUID.randomUUID(), UUID.randomUUID(), g,
+                        partial ? g.holding(List.of(new byte[]{2}), 0) : null);
+                store.prepare(change);
+                assertThrows(java.io.IOException.class, () -> store.prepare(change));
+                var restarted = new GraveStore(dir, log);
+                assertEquals(0, restarted.loadAll().size());
+                var saved = restarted.pending().getFirst();
+                assertEquals(change.receipt(), saved.receipt());
+                assertEquals(change.player(), saved.player());
+                restarted.finish(saved, received);
+                var graves = restarted.loadAll();
+                if (!received) {
+                    assertEquals(42, graves.getFirst().xp());
+                    assertEquals(2, graves.getFirst().items().size());
+                } else if (partial) {
+                    assertEquals(0, graves.getFirst().xp());
+                    assertEquals(1, graves.getFirst().items().size());
+                } else {
+                    assertEquals(0, graves.size());
+                }
+            }
+        }
+    }
+
+    @Test
+    void failedFinalWriteCannotExposeAnOldGrave(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir)
+            throws Exception {
+        GraveStore store = new GraveStore(dir, java.util.logging.Logger.getAnonymousLogger());
+        GraveRecord g = sample(List.of(new byte[]{1}));
+        store.save(g);
+        var change = new GraveChange(UUID.randomUUID(), g.owner(), g, g.holding(g.items(), 0));
+        store.prepare(change);
+        var blocker = java.nio.file.Files.createDirectory(dir.resolve(g.id() + ".grave.tmp"));
+        assertThrows(java.io.IOException.class, () -> store.finish(change, true));
+        assertEquals(0, store.loadAll().size());
+        java.nio.file.Files.delete(blocker);
+        store.finish(store.pending().getFirst(), true);
+        assertEquals(0, store.loadAll().getFirst().xp());
+    }
 }

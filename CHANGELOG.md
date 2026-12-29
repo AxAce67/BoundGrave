@@ -3,6 +3,13 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## 0.4.3 - 2026-12-30
+
+### Fixed
+
+- Players could collect the same items twice if the server failed to save a change to a grave
+- A grave could expire without dropping all its items or experience
+
 ## 0.4.2 - 2026-12-27
 
 ### Fixed

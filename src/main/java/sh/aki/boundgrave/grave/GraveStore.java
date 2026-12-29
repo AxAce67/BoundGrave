@@ -27,6 +27,7 @@ public final class GraveStore {
         List<GraveRecord> graves = new ArrayList<>();
         try (Stream<Path> files = Files.list(dir)) {
             for (Path f : files.filter(p -> p.toString().endsWith(".grave")).toList()) {
+                if (Files.exists(f.resolveSibling(f.getFileName().toString().replace(".grave", ".pending")))) continue;
                 try {
                     graves.add(GraveCodec.decode(Files.readAllBytes(f)));
                 } catch (IOException | IllegalArgumentException e) {
@@ -57,5 +58,35 @@ public final class GraveStore {
 
     private Path file(UUID id) {
         return dir.resolve(id + ".grave");
+    }
+
+    private Path journal(UUID id) {
+        return dir.resolve(id + ".pending");
+    }
+
+    void prepare(GraveChange change) throws IOException {
+        Files.createDirectories(dir);
+        Path target = journal(change.id());
+        if (Files.exists(target)) throw new IOException("Unresolved grave " + change.id());
+        Path tmp = dir.resolve(change.id() + ".pending.tmp");
+        change.write(tmp);
+        Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE);
+    }
+
+    List<GraveChange> pending() throws IOException {
+        List<GraveChange> changes = new ArrayList<>();
+        try (var files = Files.list(dir)) {
+            for (Path f : files.filter(p -> p.toString().endsWith(".pending")).toList())
+                changes.add(GraveChange.read(f));
+        }
+        return changes;
+    }
+
+    GraveRecord finish(GraveChange change, boolean received) throws IOException {
+        GraveRecord result = received ? change.after() : change.before();
+        if (result == null) delete(change.id());
+        else save(result);
+        Files.delete(journal(change.id()));
+        return result;
     }
 }

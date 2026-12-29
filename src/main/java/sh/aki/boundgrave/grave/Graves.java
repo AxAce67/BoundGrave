@@ -8,6 +8,9 @@ import org.bukkit.Chunk;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
@@ -39,7 +42,6 @@ import org.bukkit.inventory.PlayerInventory;
 import sh.aki.boundgrave.BoundGravePlugin;
 import sh.aki.boundgrave.config.Durations;
 import sh.aki.boundgrave.config.PluginConfig;
-import sh.aki.boundgrave.text.Text;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -97,6 +99,9 @@ public final class Graves implements Listener {
 
     private final BoundGravePlugin plugin;
     private final GraveStore store;
+    private final Map<UUID, GraveChange> pending = new HashMap<>();
+    private final java.util.Set<Pos> reserved = new java.util.HashSet<>();
+    private final Map<UUID, Boolean> retry = new HashMap<>();
     private final Map<Pos, Grave> byPos = new HashMap<>();
     /** What a death put into a grave, until no other plugin can call the death off any more. */
     private record Fresh(Grave grave, int droppedExp) {
@@ -116,22 +121,79 @@ public final class Graves implements Listener {
     }
 
     public void loadAll() throws IOException {
-        for (GraveRecord r : store.loadAll()) {
-            List<ItemStack> items = new ArrayList<>();
-            try {
-                for (byte[] b : r.items()) {
-                    items.add(ItemStack.deserializeBytes(b));
-                }
-            } catch (RuntimeException e) {
-                plugin.getLogger().severe("Could not read the items of grave " + r.id() + " (" + e + "); it is left untouched");
-                continue;
+        for (GraveRecord r : store.loadAll()) load(r);
+        for (GraveChange change : store.pending()) {
+            pending.put(change.id(), change);
+            reserved.add(location(change));
+            plugin.getLogger().warning("Waiting for player " + change.player() + " to reconcile grave " + change.id());
+        }
+        for (Player p : Bukkit.getOnlinePlayers()) reconcile(p);
+    }
+
+    private void load(GraveRecord r) {
+        List<ItemStack> items = new ArrayList<>();
+        try {
+            for (byte[] b : r.items()) {
+                items.add(ItemStack.deserializeBytes(b));
             }
-            Grave g = new Grave(r, items);
-            byPos.put(g.pos(), g);
-            World w = Bukkit.getWorld(r.world());
-            if (w != null && w.isChunkLoaded(r.x() >> 4, r.z() >> 4)) {
-                restore(g, w);
+        } catch (RuntimeException e) {
+            plugin.getLogger().severe("Could not read the items of grave " + r.id() + " (" + e + "); it is left untouched");
+            return;
+        }
+        Grave g = new Grave(r, items);
+        byPos.put(g.pos(), g);
+        World w = Bukkit.getWorld(r.world());
+        if (w != null && w.isChunkLoaded(r.x() >> 4, r.z() >> 4)) {
+            restore(g, w);
+        }
+    }
+
+    private static Pos location(GraveChange change) {
+        GraveRecord r = change.before() == null ? change.after() : change.before();
+        return new Pos(r.world(), r.x(), r.y(), r.z());
+    }
+
+    private NamespacedKey key(GraveChange change) {
+        return new NamespacedKey(plugin, "grave_" + change.receipt());
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        reconcile(event.getPlayer());
+    }
+
+    private void reconcile(Player player) {
+        for (GraveChange change : List.copyOf(pending.values())) {
+            if (!change.player().equals(player.getUniqueId())) continue;
+            boolean received = player.getPersistentDataContainer().has(key(change), PersistentDataType.BYTE);
+            finish(change, received);
+        }
+    }
+
+    private void finish(GraveChange change, boolean received) {
+        if (pending.get(change.id()) != change) return;
+        try {
+            GraveRecord result = store.finish(change, received);
+            retry.remove(change.id());
+            pending.remove(change.id());
+            reserved.remove(location(change));
+            unwritten.remove(change.id());
+            Player player = Bukkit.getPlayer(change.player());
+            if (player != null) player.getPersistentDataContainer().remove(key(change));
+            Grave existing = byId(change.id()).orElse(null);
+            if (result == null) {
+                if (existing != null) forget(existing);
+            } else if (existing == null) {
+                load(result);
+            } else if (existing.record != result) {
+                existing.record = result;
+                existing.items.clear();
+                for (byte[] bytes : result.items()) existing.items.add(ItemStack.deserializeBytes(bytes));
+                if (existing.display != null && existing.display.isValid()) existing.display.text(displayText(existing));
             }
+        } catch (IOException e) {
+            if (retry.put(change.id(), received) == null)
+                plugin.getLogger().severe("Pending change to grave " + change.id() + ": " + e);
         }
     }
 
@@ -150,30 +212,29 @@ public final class Graves implements Listener {
     }
 
     public List<Grave> of(UUID owner) {
-        return byPos.values().stream().filter(g -> g.record.owner().equals(owner))
-                .sorted(Comparator.comparingLong(g -> g.record.createdAt())).toList();
+        return matching(g -> g.record.owner().equals(owner));
     }
 
     public List<Grave> ofName(String name) {
-        return byPos.values().stream().filter(g -> g.record.ownerName().equalsIgnoreCase(name))
+        return matching(g -> g.record.ownerName().equalsIgnoreCase(name));
+    }
+
+    private List<Grave> matching(Predicate<Grave> match) {
+        return byPos.values().stream().filter(match)
                 .sorted(Comparator.comparingLong(g -> g.record.createdAt())).toList();
     }
 
     /** Seconds until the grave expires, or {@link Durations#NEVER}. */
     public long secondsLeft(Grave g) {
-        long expire = config().tier(g.record.tier()).expireSeconds();
-        if (expire == Durations.NEVER) {
-            return Durations.NEVER;
-        }
-        return Math.max(0, expire - (System.currentTimeMillis() - g.record.createdAt()) / 1000);
+        return lifetime(g).remaining(config().tier(g.record.tier()).expireSeconds());
     }
 
     private long secondsUntilPublic(Grave g) {
-        long after = config().tier(g.record.tier()).publicAfterSeconds();
-        if (after == Durations.NEVER) {
-            return Durations.NEVER;
-        }
-        return Math.max(0, after - (System.currentTimeMillis() - g.record.createdAt()) / 1000);
+        return lifetime(g).remaining(config().tier(g.record.tier()).publicAfterSeconds());
+    }
+
+    private static GraveLifetime lifetime(Grave g) {
+        return new GraveLifetime(g.record.createdAt(), System.currentTimeMillis());
     }
 
     private boolean mayOpen(Player p, Grave g) {
@@ -227,7 +288,9 @@ public final class Graves implements Listener {
                 items.stream().map(ItemStack::serializeAsBytes).toList(), config().tierFor(player::hasPermission).name(),
                 killer == null ? null : killer.getUniqueId());
         try {
-            store.save(record);
+            GraveChange change = new GraveChange(UUID.randomUUID(), player.getUniqueId(), null, record);
+            store.prepare(change);
+            pending.put(record.id(), change);
         } catch (IOException | IllegalArgumentException e) {
             plugin.getLogger().severe("Could not save a grave for " + player.getName() + ": " + e + " (items dropped normally)");
             return;
@@ -253,7 +316,7 @@ public final class Graves implements Listener {
             return;
         }
         if (event.isCancelled() || event.getKeepInventory()) {
-            remove(f.grave());
+            finish(pending.get(f.grave().record.id()), false);
             if (!event.isCancelled()) {
                 event.setDroppedExp(f.droppedExp());
                 // What the player does not carry came from elsewhere, for example a backpack: it drops after all.
@@ -263,11 +326,14 @@ public final class Graves implements Listener {
             return;
         }
         GraveRecord at = f.grave().record;
+        GraveChange change = pending.get(at.id());
+        player.getPersistentDataContainer().set(key(change), PersistentDataType.BYTE, (byte) 1);
         trimOldGraves(player);
         // The death is now in the grave file; save the emptied inventory too, so a crash cannot restore both.
         plugin.getServer().getScheduler().runTask(plugin, () -> {
-            if (player.isOnline()) {
+            if (player.isOnline() && pending.get(at.id()) == change) {
                 player.saveData();
+                finish(change, true);
             }
         });
         if (config().deathMessage()) {
@@ -332,7 +398,7 @@ public final class Graves implements Listener {
     }
 
     private Placement.Kind kind(Block b) {
-        if (byPos.containsKey(Pos.of(b))) {
+        if (byPos.containsKey(Pos.of(b)) || reserved.contains(Pos.of(b))) {
             return Placement.Kind.SOLID;
         }
         if (b.isLiquid() || b.getType() == Material.SEAGRASS || b.getType() == Material.TALL_SEAGRASS) {
@@ -396,7 +462,9 @@ public final class Graves implements Listener {
      * stays in the grave (or is dropped at the player's feet with keep-leftovers off).
      */
     private void collect(Player player, Grave g) {
+        if (pending.containsKey(g.record.id()) || dropping.contains(g.record.id())) return;
         PlayerInventory inv = player.getInventory();
+        ItemStack[] original = Arrays.stream(inv.getContents()).map(i -> i == null ? null : i.clone()).toArray(ItemStack[]::new);
         List<ItemStack> leftovers = new ArrayList<>();
         for (ItemStack item : g.items) {
             EquipmentSlot slot = item.getType().getEquipmentSlot();
@@ -406,24 +474,30 @@ public final class Graves implements Listener {
             }
             leftovers.addAll(inv.addItem(item.clone()).values());
         }
-        if (!config().keepLeftovers()) {
-            leftovers.forEach(rest -> player.getWorld().dropItemNaturally(player.getLocation(), rest));
-            leftovers.clear();
-        }
-        if (g.record.xp() > 0) {
-            player.giveExp(g.record.xp());
-        }
-        int taken = g.itemCount() - leftovers.stream().mapToInt(ItemStack::getAmount).sum();
         int xp = g.record.xp();
-        // Save the player before changing the grave, so a crash in between cannot lose the items.
+        boolean keep = config().keepLeftovers() && !leftovers.isEmpty();
+        GraveChange change;
+        try {
+            GraveRecord remaining = keep ? g.record.holding(leftovers.stream().map(ItemStack::serializeAsBytes).toList(), 0) : null;
+            change = new GraveChange(UUID.randomUUID(), player.getUniqueId(), g.record, remaining);
+            store.prepare(change);
+        } catch (IOException | RuntimeException e) {
+            inv.setContents(original);
+            plugin.getLogger().severe("Could not reserve grave " + g.record.id() + ": " + e);
+            return;
+        }
+        pending.put(change.id(), change);
+        int left = keep ? leftovers.stream().mapToInt(ItemStack::getAmount).sum() : 0;
+        int taken = g.itemCount() - left;
+        if (xp > 0) player.giveExp(xp);
+        player.getPersistentDataContainer().set(key(change), PersistentDataType.BYTE, (byte) 1);
         player.saveData();
-        if (leftovers.isEmpty()) {
-            remove(g);
+        finish(change, true);
+        if (!keep) {
+            leftovers.forEach(rest -> player.getWorld().dropItemNaturally(player.getLocation(), rest));
             plugin.messages().send(player, "grave.collected", taken, xp);
         } else {
-            keepOnly(g, leftovers);
-            plugin.messages().send(player, "grave.partly-collected", taken, xp,
-                    leftovers.stream().mapToInt(ItemStack::getAmount).sum());
+            plugin.messages().send(player, "grave.partly-collected", taken, xp, left);
         }
         player.playSound(Sound.sound(Key.key("entity.item.pickup"), Sound.Source.PLAYER, 1f, 0.8f));
     }
@@ -439,18 +513,6 @@ public final class Graves implements Listener {
             case FEET -> name.endsWith("_BOOTS");
             default -> false;
         } && !item.containsEnchantment(Enchantment.BINDING_CURSE);
-    }
-
-    private void keepOnly(Grave g, List<ItemStack> items) {
-        GraveRecord r = g.record;
-        GraveRecord updated = r.holding(items.stream().map(ItemStack::serializeAsBytes).toList(), 0);
-        write(r.id(), updated);
-        g.record = updated;
-        g.items.clear();
-        g.items.addAll(items);
-        if (g.display != null && g.display.isValid()) {
-            g.display.text(displayText(g));
-        }
     }
 
     /** Changes a grave's file ({@code null} deletes it). Left as it is, the items would be there twice after a restart. */
@@ -473,6 +535,7 @@ public final class Graves implements Listener {
 
     /** Tries the grave files again that could not be changed. */
     public void writeAgain() {
+        for (UUID id : List.copyOf(retry.keySet())) finish(pending.get(id), retry.get(id));
         for (UUID id : List.copyOf(unwritten.keySet())) {
             write(id, unwritten.get(id));
         }
@@ -482,22 +545,35 @@ public final class Graves implements Listener {
         return i == null || i.getType().isAir();
     }
 
+    private final java.util.Set<UUID> dropping = new java.util.HashSet<>();
+    private final Map<UUID, Long> retryDrop = new HashMap<>();
+
     private void dropAll(Grave g) {
+        UUID id = g.record.id();
         World w = Bukkit.getWorld(g.record.world());
-        if (w == null) {
-            return;
-        }
-        Location at = new Location(w, g.record.x() + 0.5, g.record.y() + 0.5, g.record.z() + 0.5);
-        remove(g);
-        for (ItemStack item : g.items) {
-            w.dropItemNaturally(at, item);
-        }
-        if (g.record.xp() > 0) {
-            w.spawn(at, ExperienceOrb.class, orb -> orb.setExperience(g.record.xp()));
+        if (w == null || pending.containsKey(id) || retryDrop.getOrDefault(id, 0L) > System.currentTimeMillis()
+                || !dropping.add(id)) return;
+        try {
+            Location at = new Location(w, g.record.x() + 0.5, g.record.y() + 0.5, g.record.z() + 0.5);
+            // No player tick can pick these up until this batch either commits or rolls back.
+            DropBatch.<org.bukkit.entity.Entity>commit(g.items.size(), g.record.xp(),
+                    i -> w.dropItemNaturally(at, g.items.get(i).clone()),
+                    xp -> w.spawn(at, ExperienceOrb.class, orb -> orb.setExperience(xp)),
+                    entity -> entity.isValid() && !entity.isDead(), org.bukkit.entity.Entity::remove,
+                    () -> store.delete(id));
+            unwritten.remove(id);
+            retryDrop.remove(id);
+            forget(g);
+        } catch (IOException | RuntimeException e) {
+            if (retryDrop.put(id, System.currentTimeMillis() + 5000) == null)
+                plugin.getLogger().warning("Grave " + id + " could not drop its contents: " + e);
+        } finally {
+            dropping.remove(id);
         }
     }
 
     private void expire(Grave g) {
+        if (pending.containsKey(g.record.id()) || dropping.contains(g.record.id())) return;
         World w = Bukkit.getWorld(g.record.world());
         if (config().onExpire() == PluginConfig.ExpireAction.DROP) {
             if (w == null) {
@@ -511,9 +587,14 @@ public final class Graves implements Listener {
     }
 
     private void remove(Grave g) {
-        byPos.remove(g.pos());
-        plugin.compasses().forget(g.record.id());
         write(g.record.id(), null);
+        forget(g);
+    }
+
+    private void forget(Grave g) {
+        retryDrop.remove(g.record.id());
+        byPos.remove(g.pos(), g);
+        if (plugin.compasses() != null) plugin.compasses().forget(g.record.id());
         if (g.display != null) {
             g.display.remove();
         }
@@ -560,19 +641,10 @@ public final class Graves implements Listener {
     private Component displayText(Grave g) {
         long left = secondsLeft(g);
         Player owner = Bukkit.getPlayer(g.record.owner());
-        String contents = plugin.messages().raw(plugin.messages().languageOf(owner != null ? owner : Bukkit.getConsoleSender()),
-                "grave.contents").replace("{0}", Integer.toString(g.itemCount())).replace("{1}", Integer.toString(g.record.xp()));
-        Map<String, String> values = Map.of("contents", contents, "player", g.record.ownerName(), "items", Integer.toString(g.itemCount()),
-                "xp", Integer.toString(g.record.xp()), "time", left == Durations.NEVER ? "∞" : Durations.format(left));
-        Component text = Component.empty();
-        List<String> lines = config().hologramLines();
-        for (int i = 0; i < lines.size(); i++) {
-            text = text.append(Text.parse(lines.get(i), values));
-            if (i < lines.size() - 1) {
-                text = text.append(Component.newline());
-            }
-        }
-        return text;
+        var messages = plugin.messages();
+        String language = messages.languageOf(owner != null ? owner : Bukkit.getConsoleSender());
+        return GraveLabel.render(config().hologramLines(), messages.raw(language, "grave.contents"),
+                g.record.ownerName(), g.itemCount(), g.record.xp(), left);
     }
 
     /** The grave block was changed in the config: graves there already get the new one. */
