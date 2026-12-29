@@ -1,24 +1,28 @@
-When a player dies, a grave with their head appears on the spot. Their items and experience go into it instead of scattering on the ground.
+When you die, a grave marked with your character’s head holds your items and experience. Follow the compass you get when you respawn, then right-click the grave to collect them.
 
 ## Using a grave
 
-### Get your items back
+### From respawn to wearing your armour again
 
-![A grave, with what is in it and the time left](../images/grave.webp)
+![Following the compass, inspecting the grave and getting the chestplate back](../images/grave.gif)
 
-Right-click the grave to get everything back. Armour goes on if the slot is free, and what does not fit stays in the grave. Above the grave you can see how much is in it and the time left.
+Follow the compass back after respawning. Right-click the grave while standing to collect your gear. Here the chestplate goes straight into the empty armour slot.
 
-### Look inside
+### When your inventory is full
 
-![Looking at what is in a grave](https://shelf.aki.sh/media/5f71c09cd60cd004f08ce9cf3fb4f91c482a0e41a96a65fb28b88d7e104a4331)
+![Checking the contents before collecting gear](../images/recover.gif)
 
-Sneak and right-click to look inside without taking anything. Break it to drop everything there.
+Sneak and right-click to look inside. Items that do not fit stay in the grave, so make room and right-click again while standing. Breaking the grave drops the remaining items on the ground.
 
 ### Find your graves
 
 ![The menu with your graves](../images/graves.webp)
 
 `/graves` shows where your graves are, the time left and how much is in each one. Right-click one for a compass that points to it.
+
+### Died again on the way back?
+
+`/graves compass` points to your latest grave. To recover the first set of gear, open `/graves` and right-click the older entry.
 
 ## Features
 

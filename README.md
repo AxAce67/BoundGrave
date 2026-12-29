@@ -15,13 +15,13 @@ Puts a grave where a player dies and keeps their items and experience in it (Min
 
 Download: [CraftShelf](https://shelf.aki.sh/en/p/boundgrave) · [GitHub Releases](https://github.com/AxAce67/BoundGrave/releases)
 
-When a player dies, a grave with their head appears on the spot. Their items and experience go into it instead of scattering on the ground.
+When you die, a grave marked with your character’s head holds your items and experience. Follow the compass you get when you respawn, then right-click the grave to collect them.
 
 <img src=".github/images/en/grave.jpg" width="100%" alt="A grave, with what is in it and the time left">
 
 ## Features
 
-- Right-click the grave to get everything back. Armour goes on if the slot is free, and what does not fit stays in the grave
+- Right-click to collect your gear. Armour goes straight into empty armour slots. Anything you cannot carry stays in the grave
 - Sneak and right-click to look inside without taking anything. Break it to drop everything there
 - For the first 15 minutes only the owner can open it, then anyone can. After 30 minutes it expires and the items drop. Both times can be changed
 - Explosions, pistons, water, lava and mobs do not break it, and it is still there after a restart. If you die in lava, water or the void, the grave goes to a free spot nearby. Places where the player could not build, for example because of WorldGuard, are avoided if possible
@@ -36,6 +36,27 @@ When a player dies, a grave with their head appears on the spot. Their items and
 2. Change the times and other settings in `plugins/BoundGrave/config.yml`, then run `/graves reload`.
 
 In worlds with keepInventory nothing is dropped, so there are no graves.
+
+### Lost your compass?
+
+1. Open `/graves` and check the location and time left for each grave.
+2. Right-click the grave in the list to get a replacement compass. For your newest grave, run `/graves compass`.
+3. At the grave, sneak and right-click to check the contents. Stand up and right-click to collect them.
+
+![Checking the grave and recovering armour](docs/images/recover.gif)
+
+### From respawn to wearing your armour again
+
+Follow the compass after respawning. Sneak and right-click the grave to look inside, then stand up and right-click to collect your gear. The chestplate goes straight into the empty armour slot.
+
+This grave held 13 items and 56 XP. Anything that does not fit stays in the grave. Check the timer, make room and right-click again.
+
+<details>
+<summary>Watch · From respawn to wearing your armour again</summary>
+
+![Following the compass, inspecting the grave and getting the chestplate back](docs/images/grave.gif)
+
+</details>
 
 ## Commands and permissions
 
