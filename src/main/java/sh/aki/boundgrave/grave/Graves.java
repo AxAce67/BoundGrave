@@ -197,6 +197,18 @@ public final class Graves implements Listener {
         }
     }
 
+    /** Recovery is explicit. A missing world might only be temporarily unloaded. */
+    public List<Grave> unavailable() {
+        return matching(g -> Bukkit.getWorld(g.record.world()) == null);
+    }
+
+    public boolean recover(UUID id) {
+        Grave grave = byId(id).orElse(null);
+        if (grave == null || Bukkit.getWorld(grave.record.world()) != null) return false;
+        Player owner = Bukkit.getPlayer(grave.record.owner());
+        return owner != null && owner.isOnline() && !owner.isDead() && collect(owner, grave, true);
+    }
+
     public Optional<Grave> byId(UUID id) {
         return byPos.values().stream().filter(g -> g.record.id().equals(id)).findFirst();
     }
@@ -451,7 +463,8 @@ public final class Graves implements Listener {
         if (max <= 0) {
             return;
         }
-        List<Grave> own = of(owner.getUniqueId());
+        List<Grave> own = of(owner.getUniqueId()).stream()
+                .filter(g -> Bukkit.getWorld(g.record.world()) != null).toList();
         for (int i = 0; i < own.size() - max; i++) {
             expire(own.get(i));
         }
@@ -461,8 +474,8 @@ public final class Graves implements Listener {
      * Everything goes into the player's inventory; armour is put on when the slot is free. What does not fit
      * stays in the grave (or is dropped at the player's feet with keep-leftovers off).
      */
-    private void collect(Player player, Grave g) {
-        if (pending.containsKey(g.record.id()) || dropping.contains(g.record.id())) return;
+    private boolean collect(Player player, Grave g, boolean recovery) {
+        if (pending.containsKey(g.record.id()) || dropping.contains(g.record.id())) return false;
         PlayerInventory inv = player.getInventory();
         ItemStack[] original = Arrays.stream(inv.getContents()).map(i -> i == null ? null : i.clone()).toArray(ItemStack[]::new);
         List<ItemStack> leftovers = new ArrayList<>();
@@ -475,7 +488,7 @@ public final class Graves implements Listener {
             leftovers.addAll(inv.addItem(item.clone()).values());
         }
         int xp = g.record.xp();
-        boolean keep = config().keepLeftovers() && !leftovers.isEmpty();
+        boolean keep = (recovery || config().keepLeftovers()) && !leftovers.isEmpty();
         GraveChange change;
         try {
             GraveRecord remaining = keep ? g.record.holding(leftovers.stream().map(ItemStack::serializeAsBytes).toList(), 0) : null;
@@ -484,7 +497,7 @@ public final class Graves implements Listener {
         } catch (IOException | RuntimeException e) {
             inv.setContents(original);
             plugin.getLogger().severe("Could not reserve grave " + g.record.id() + ": " + e);
-            return;
+            return false;
         }
         pending.put(change.id(), change);
         int left = keep ? leftovers.stream().mapToInt(ItemStack::getAmount).sum() : 0;
@@ -500,6 +513,7 @@ public final class Graves implements Listener {
             plugin.messages().send(player, "grave.partly-collected", taken, xp, left);
         }
         player.playSound(Sound.sound(Key.key("entity.item.pickup"), Sound.Source.PLAYER, 1f, 0.8f));
+        return !pending.containsKey(change.id());
     }
 
     /** Armour that may be put on without asking: no pumpkins or heads, and nothing that cannot be taken off again. */
@@ -744,7 +758,7 @@ public final class Graves implements Listener {
             if (player.isSneaking()) {
                 plugin.preview().open(player, g);
             } else {
-                collect(player, g);
+                collect(player, g, false);
             }
         } else {
             locked(player, g);

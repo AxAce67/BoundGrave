@@ -53,6 +53,29 @@ public final class GravesCommand implements TabExecutor {
             case "tp" -> teleport(sender, args);
             case "deaths" -> deaths(sender, args);
             case "restore" -> restore(sender, args);
+            case "recover" -> {
+                if (!sender.hasPermission(ADMIN)) {
+                    m.send(sender, "error.no-permission");
+                } else if (args.length == 1) {
+                    m.send(sender, "recover.help");
+                    for (Graves.Grave g : plugin.graves().unavailable()) {
+                        GraveRecord r = g.record();
+                        m.send(sender, "recover.entry", r.ownerName(), r.world(), g.itemCount(), r.xp(), r.id());
+                    }
+                } else {
+                    java.util.UUID id;
+                    try {
+                        id = java.util.UUID.fromString(args[1]);
+                    } catch (IllegalArgumentException invalid) {
+                        m.send(sender, "recover.help");
+                        return true;
+                    }
+                    if (args.length == 2 && id.toString().equalsIgnoreCase(args[1]) && plugin.graves().recover(id)) {
+                        plugin.getLogger().info(sender.getName() + " processed missing-world grave " + id);
+                        m.send(sender, "recover.done");
+                    } else m.send(sender, "recover.failed");
+                }
+            }
             case "compass" -> compass(sender, args);
             case "list" -> {
                 if (args.length < 2 && sender instanceof Player p) {
@@ -294,6 +317,7 @@ public final class GravesCommand implements TabExecutor {
             m.send(sender, "help.tp-other");
             m.send(sender, "help.deaths");
             m.send(sender, "help.restore");
+            m.send(sender, "recover.help");
             m.send(sender, "help.list-other");
             m.send(sender, "help.reload");
         }
@@ -308,7 +332,7 @@ public final class GravesCommand implements TabExecutor {
                 options.add("tp");
             }
             if (sender.hasPermission(ADMIN)) {
-                options.addAll(List.of("deaths", "restore", "reload"));
+                options.addAll(List.of("deaths", "restore", "recover", "reload"));
             }
         } else if (args.length == 2 && sender.hasPermission(ADMIN)
                 && List.of("list", "tp", "deaths", "restore").contains(args[0].toLowerCase(Locale.ROOT))) {

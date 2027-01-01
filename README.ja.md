@@ -70,7 +70,10 @@ keepInventory が有効なワールドでは、アイテムを落とさないの
 | `/graves list <プレイヤー>` | `boundgrave.admin` | 他のプレイヤーのお墓 |
 | `/graves deaths <プレイヤー>` | `boundgrave.admin` | 最近死んだときの持ち物 |
 | `/graves restore <プレイヤー> <番号>` | `boundgrave.admin` | その持ち物と経験値を戻す（相手がオンラインのとき） |
+| `/graves recover [UUID]` | `boundgrave.admin` | 未読込のワールドにある墓を一覧表示。墓のUUIDを指定するとオンラインの所有者に残りの品と経験値を返す |
 | `/graves reload` | `boundgrave.admin` | 設定とメッセージを再読み込み |
+
+一時的に読み込まれていないワールドも表示されます。廃止済みと確認してから回収してください。満杯のときは残りが墓に残ります。回収した分は墓からなくなるため、同じ死亡履歴から重ねて復元しないでください。
 
 `boundgrave.use`（全員）があると、死んだときにお墓ができます。`boundgrave.admin`（OP）は、どのお墓でも開けたり壊したりできます。管理者の移動は無料で、待ち時間もありません。
 

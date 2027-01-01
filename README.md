@@ -70,7 +70,10 @@ This grave held 13 items and 56 XP. Anything that does not fit stays in the grav
 | `/graves list <player>` | `boundgrave.admin` | Another player's graves |
 | `/graves deaths <player>` | `boundgrave.admin` | What a player had in their last deaths |
 | `/graves restore <player> <number>` | `boundgrave.admin` | Give those items and XP back (player must be online) |
+| `/graves recover [UUID]` | `boundgrave.admin` | List graves in unloaded worlds. Supply the grave UUID to return the remaining items and XP to the online owner. |
 | `/graves reload` | `boundgrave.admin` | Reload config and messages |
+
+A world may be temporarily unloaded. Verify it was retired before recovery. If the inventory fills up, the rest stays in the grave. Recovering consumes the original contents. Do not also restore the same death from history.
 
 `boundgrave.use` (everyone) gets a grave on death. `boundgrave.admin` (operators) can open and break any grave, and teleport for free and without a wait.
 
